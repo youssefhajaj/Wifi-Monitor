@@ -151,6 +151,10 @@ body::after{content:'';position:fixed;top:0;left:0;right:0;bottom:0;
 /* Ping chart */
 .ping-cw{height:100px;padding:6px 14px;background:var(--bg-card)}
 
+.schip{font-size:.6rem;padding:3px 8px;border:1px solid var(--border);border-radius:12px;cursor:pointer;
+  font-family:var(--mono);font-weight:600;transition:all .15s;user-select:none}
+.schip:hover{border-color:currentColor;filter:brightness(1.2)}
+.schip.on{background:currentColor;border-color:currentColor}.schip.on>*,.schip.on{color:#000 !important}
 input:focus,button:focus{outline:1px solid var(--cyan);outline-offset:1px}
 button:hover{filter:brightness(1.2)}
 /* Modal */
@@ -295,46 +299,28 @@ button:hover{filter:brightness(1.2)}
     <div class="ph">Scheduled Blocking (Bedtime)</div>
     <div style="padding:10px 12px;border-bottom:1px solid var(--border)">
       <div style="margin-bottom:5px">
-        <select id="sched-app" onchange="schedAppChanged()" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:7px 8px;border-radius:6px;font-family:var(--mono);font-size:.75rem">
-          <option value="" disabled selected>-- Select an app to block --</option>
-          <optgroup label="Social Media">
-            <option value="tiktok" data-dns="tiktok, tiktokcdn, bytedance">TikTok</option>
-            <option value="instagram" data-dns="instagram, cdninstagram">Instagram</option>
-            <option value="facebook" data-dns="facebook, fbcdn, fb.com">Facebook</option>
-            <option value="snapchat" data-dns="snapchat, snap.com, sc-cdn">Snapchat</option>
-            <option value="twitter" data-dns="twitter, twimg, x.com">X / Twitter</option>
-            <option value="reddit" data-dns="reddit, redd.it">Reddit</option>
-            <option value="threads.net" data-dns="threads.net">Threads</option>
-          </optgroup>
-          <optgroup label="Messaging">
-            <option value="whatsapp" data-dns="whatsapp, z-m-gateway">WhatsApp</option>
-            <option value="telegram" data-dns="telegram, t.me">Telegram</option>
-            <option value="discord" data-dns="discord">Discord</option>
-          </optgroup>
-          <optgroup label="Streaming">
-            <option value="youtube" data-dns="youtube, googlevideo, ytimg">YouTube</option>
-            <option value="netflix" data-dns="netflix, nflxvideo">Netflix</option>
-            <option value="twitch" data-dns="twitch">Twitch</option>
-            <option value="spotify" data-dns="spotify, scdn.co">Spotify</option>
-            <option value="deezer" data-dns="deezer">Deezer</option>
-          </optgroup>
-          <optgroup label="Gaming">
-            <option value="steampowered" data-dns="steampowered, steamcontent">Steam</option>
-            <option value="roblox" data-dns="roblox">Roblox</option>
-            <option value="epicgames" data-dns="epicgames">Epic Games</option>
-          </optgroup>
-          <optgroup label="Other">
-            <option value="amazon" data-dns="amazon">Amazon</option>
-            <option value="chatgpt" data-dns="openai, chatgpt">ChatGPT</option>
-            <option value="__custom__">Custom (type domain)...</option>
-          </optgroup>
-        </select>
-      </div>
-      <div id="sched-custom-wrap" style="display:none;margin-bottom:5px">
-        <input id="sched-custom" type="text" placeholder="Type domain pattern (e.g. example.com)" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:7px 8px;border-radius:6px;font-family:var(--mono);font-size:.75rem">
-      </div>
-      <div id="sched-dns-info" style="font-size:.55rem;color:var(--text-d);margin-bottom:5px;font-family:var(--mono);display:none">
-        DNS: <span id="sched-dns-text"></span>
+        <div style="font-size:.55rem;color:var(--text-d);margin-bottom:4px">Click to select (multiple allowed):</div>
+        <div id="sched-chips" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px">
+          <span class="schip" data-val="tiktok" data-dns="tiktok, tiktokcdn" onclick="toggleChip(this)" style="color:var(--cyan)">TikTok</span>
+          <span class="schip" data-val="instagram" data-dns="instagram, cdninstagram" onclick="toggleChip(this)" style="color:var(--pink)">Instagram</span>
+          <span class="schip" data-val="facebook" data-dns="facebook, fbcdn" onclick="toggleChip(this)" style="color:#1877F2">Facebook</span>
+          <span class="schip" data-val="snapchat" data-dns="snapchat, snap.com" onclick="toggleChip(this)" style="color:var(--yellow)">Snapchat</span>
+          <span class="schip" data-val="youtube" data-dns="youtube, googlevideo" onclick="toggleChip(this)" style="color:var(--red)">YouTube</span>
+          <span class="schip" data-val="twitter" data-dns="twitter, x.com" onclick="toggleChip(this)" style="color:#1DA1F2">X</span>
+          <span class="schip" data-val="whatsapp" data-dns="whatsapp" onclick="toggleChip(this)" style="color:#25D366">WhatsApp</span>
+          <span class="schip" data-val="telegram" data-dns="telegram" onclick="toggleChip(this)" style="color:#0088CC">Telegram</span>
+          <span class="schip" data-val="discord" data-dns="discord" onclick="toggleChip(this)" style="color:#5865F2">Discord</span>
+          <span class="schip" data-val="netflix" data-dns="netflix, nflxvideo" onclick="toggleChip(this)" style="color:var(--red)">Netflix</span>
+          <span class="schip" data-val="spotify" data-dns="spotify" onclick="toggleChip(this)" style="color:#1DB954">Spotify</span>
+          <span class="schip" data-val="twitch" data-dns="twitch" onclick="toggleChip(this)" style="color:#9146FF">Twitch</span>
+          <span class="schip" data-val="roblox" data-dns="roblox" onclick="toggleChip(this)" style="color:#E2231A">Roblox</span>
+          <span class="schip" data-val="steampowered" data-dns="steampowered" onclick="toggleChip(this)" style="color:#66c0f4">Steam</span>
+          <span class="schip" data-val="reddit" data-dns="reddit" onclick="toggleChip(this)" style="color:#FF4500">Reddit</span>
+          <span class="schip" data-val="deezer" data-dns="deezer" onclick="toggleChip(this)" style="color:#A238FF">Deezer</span>
+          <span class="schip" data-val="chatgpt" data-dns="openai, chatgpt" onclick="toggleChip(this)" style="color:#10A37F">ChatGPT</span>
+        </div>
+        <div id="sched-selected" style="font-size:.55rem;color:var(--cyan);font-family:var(--mono);margin-bottom:4px;display:none"></div>
+        <input id="sched-custom" type="text" placeholder="Or type custom domain..." style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 8px;border-radius:6px;font-family:var(--mono);font-size:.7rem">
       </div>
       <div style="display:flex;gap:5px;margin-bottom:5px">
         <input id="sched-start" type="time" value="22:00" style="flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:7px 6px;border-radius:6px;font-family:var(--mono);font-size:.7rem">
@@ -1101,44 +1087,53 @@ async function deleteBlock(id){await fetch('/api/blocklist/'+id,{method:'DELETE'
 /* ══ Schedules ══ */
 const DAY_NAMES=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 
-function schedAppChanged(){
-  const sel=document.getElementById('sched-app');
-  const opt=sel.options[sel.selectedIndex];
-  const isCustom=sel.value==='__custom__';
-  document.getElementById('sched-custom-wrap').style.display=isCustom?'block':'none';
-  const dnsInfo=document.getElementById('sched-dns-info');
-  if(!isCustom&&opt.dataset.dns){
-    dnsInfo.style.display='block';
-    document.getElementById('sched-dns-text').textContent=opt.dataset.dns;
-  }else{dnsInfo.style.display='none'}
+function toggleChip(el){
+  el.classList.toggle('on');
+  updateSelectedChips();
+}
+function updateSelectedChips(){
+  const selected=document.querySelectorAll('.schip.on');
+  const infoEl=document.getElementById('sched-selected');
+  if(selected.length){
+    const names=Array.from(selected).map(c=>c.textContent).join(', ');
+    infoEl.textContent='Selected: '+names;
+    infoEl.style.display='block';
+  }else{infoEl.style.display='none'}
 }
 
 async function addSchedule(){
-  const sel=document.getElementById('sched-app');
-  let pattern,serviceName;
-  if(sel.value==='__custom__'){
-    pattern=document.getElementById('sched-custom').value.trim().toLowerCase();
-    serviceName=pattern;
-    if(!pattern){toast('Type a domain pattern','error');return}
-  }else if(!sel.value){
-    toast('Select an app from the list','error');return;
-  }else{
-    pattern=sel.value;
-    serviceName=sel.options[sel.selectedIndex].text;
-  }
+  const selectedChips=document.querySelectorAll('.schip.on');
+  const customVal=document.getElementById('sched-custom').value.trim().toLowerCase();
   const start=document.getElementById('sched-start').value;
   const end=document.getElementById('sched-end').value;
   if(!start||!end){toast('Select start and end times','error');return}
   const checks=document.querySelectorAll('#sched-days input:checked');
   if(!checks.length){toast('Select at least one day','error');return}
   const days=Array.from(checks).map(c=>c.value).join(',');
-  try{
-    const res=await fetch('/api/schedules',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({domain_pattern:pattern,service_name:serviceName,name:`${serviceName} ${start}-${end}`,start_time:start,end_time:end,days})});
-    const d=await res.json();
-    if(d.ok){toast(`Scheduled: ${serviceName} blocked ${start}-${end}`,'success');sel.selectedIndex=0;schedAppChanged();loadSchedules()}
-    else{toast(d.error||'Failed','error')}
-  }catch(e){toast('Failed: '+e.message,'error')}
+
+  // Build list of apps to schedule
+  const apps=[];
+  selectedChips.forEach(c=>apps.push({pattern:c.dataset.val,name:c.textContent}));
+  if(customVal)apps.push({pattern:customVal,name:customVal});
+
+  if(!apps.length){toast('Select at least one app or type a custom domain','error');return}
+
+  // Create one schedule per app
+  let ok=0;
+  for(const app of apps){
+    try{
+      const res=await fetch('/api/schedules',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({domain_pattern:app.pattern,service_name:app.name,name:`${app.name} ${start}-${end}`,start_time:start,end_time:end,days})});
+      const d=await res.json();
+      if(d.ok)ok++;
+    }catch(e){}
+  }
+  toast(`${ok} schedule${ok>1?'s':''} added (${start} - ${end})`,'success');
+  // Reset
+  document.querySelectorAll('.schip.on').forEach(c=>c.classList.remove('on'));
+  document.getElementById('sched-custom').value='';
+  updateSelectedChips();
+  loadSchedules();
 }
 async function loadSchedules(){
   const d=await(await fetch('/api/schedules')).json();
