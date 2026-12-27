@@ -168,6 +168,16 @@ button:hover{filter:brightness(1.2)}
 .btn-danger{background:var(--red);color:#fff}
 .btn-warn{background:var(--orange);color:#000}
 
+/* Toast */
+.toast{position:fixed;top:20px;right:20px;z-index:9500;padding:12px 20px;border-radius:8px;font-size:.8rem;
+  font-family:var(--mono);max-width:400px;transform:translateX(120%);transition:transform .3s ease;
+  box-shadow:0 4px 20px rgba(0,0,0,.5)}
+.toast.show{transform:translateX(0)}
+.toast.success{background:#0a2a1a;border:1px solid var(--green);color:var(--green)}
+.toast.error{background:#2a0a0a;border:1px solid var(--red);color:var(--red)}
+.toast.info{background:#0a1a2a;border:1px solid var(--cyan);color:var(--cyan)}
+.toast.warn{background:#2a1a0a;border:1px solid var(--orange);color:var(--orange)}
+
 @media(max-width:1200px){.ov-grid{grid-template-columns:280px 1fr 250px}}
 @media(max-width:900px){.ov-grid,.act-grid{grid-template-columns:1fr}
   .panel,.act-panel{border-right:none;border-bottom:1px solid var(--border);max-height:400px}}
@@ -206,6 +216,7 @@ button:hover{filter:brightness(1.2)}
   <div class="tab" onclick="switchTab('control')">Control Panel</div>
   <div class="tab" onclick="switchTab('reports')">Reports</div>
   <div class="tab" onclick="switchTab('router')">Router</div>
+  <div class="tab" onclick="switchTab('dnsctl')">DNS Control</div>
 </div>
 
 <!-- ═══ OVERVIEW VIEW ═══ -->
@@ -400,6 +411,77 @@ button:hover{filter:brightness(1.2)}
 </div>
 </div>
 
+<!-- ═══ DNS CONTROL VIEW ═══ -->
+<div class="view" id="v-dnsctl">
+<div class="act-grid">
+  <div class="act-panel">
+    <div class="ph">DNS Mode</div>
+    <div class="pb">
+      <div style="padding:14px">
+        <div class="st-l" style="margin-bottom:8px">Current DNS</div>
+        <div id="dns-current" style="font-family:var(--mono);font-size:.8rem;padding:10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;margin-bottom:14px">Loading...</div>
+
+        <div class="st-l" style="margin-bottom:8px">Quick Presets</div>
+        <div style="display:flex;flex-direction:column;gap:6px" id="dns-presets"></div>
+
+        <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border)">
+          <div class="st-l" style="margin-bottom:8px">Custom DNS</div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <input id="custom-dns1" type="text" placeholder="Primary DNS (e.g. 8.8.8.8)" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-family:var(--mono);font-size:.8rem">
+            <input id="custom-dns2" type="text" placeholder="Secondary DNS (e.g. 8.8.4.4)" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-family:var(--mono);font-size:.8rem">
+            <input id="custom-dns3" type="text" placeholder="Tertiary DNS (optional)" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-family:var(--mono);font-size:.8rem">
+            <button onclick="applyCustomDns()" style="background:var(--cyan);border:none;color:#000;padding:10px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.8rem;margin-top:4px">APPLY CUSTOM DNS</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="act-panel">
+    <div class="ph" style="background:rgba(255,51,85,.05)">Parental Control</div>
+    <div class="pb">
+      <div style="padding:14px">
+        <div id="parental-status" style="display:flex;align-items:center;gap:12px;padding:14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;margin-bottom:16px">
+          <div id="parental-dot" style="width:14px;height:14px;border-radius:50%;flex-shrink:0"></div>
+          <div>
+            <div id="parental-label" style="font-weight:600;font-size:.9rem"></div>
+            <div id="parental-desc" style="font-size:.7rem;color:var(--text-d)"></div>
+          </div>
+        </div>
+
+        <div class="st-l" style="margin-bottom:8px">Choose Filter Level</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div onclick="applyParental('parental_cloudflare')" style="cursor:pointer;padding:12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;transition:all .15s" onmouseover="this.style.borderColor='var(--cyan)'" onmouseout="this.style.borderColor='var(--border)'">
+            <div style="font-weight:600;font-size:.85rem;color:var(--cyan)">Cloudflare Family</div>
+            <div style="font-size:.7rem;color:var(--text-d)">Blocks adult content. Fast and reliable.</div>
+            <div style="font-family:var(--mono);font-size:.65rem;color:var(--text-d);margin-top:3px">1.1.1.3 / 1.0.0.3</div>
+          </div>
+          <div onclick="applyParental('parental_opendns')" style="cursor:pointer;padding:12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;transition:all .15s" onmouseover="this.style.borderColor='var(--orange)'" onmouseout="this.style.borderColor='var(--border)'">
+            <div style="font-weight:600;font-size:.85rem;color:var(--orange)">OpenDNS FamilyShield</div>
+            <div style="font-size:.7rem;color:var(--text-d)">Blocks adult content. Trusted by millions.</div>
+            <div style="font-family:var(--mono);font-size:.65rem;color:var(--text-d);margin-top:3px">208.67.222.123 / 208.67.220.123</div>
+          </div>
+          <div onclick="applyParental('parental_cleanbrowsing')" style="cursor:pointer;padding:12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;transition:all .15s" onmouseover="this.style.borderColor='var(--green)'" onmouseout="this.style.borderColor='var(--border)'">
+            <div style="font-weight:600;font-size:.85rem;color:var(--green)">CleanBrowsing Family</div>
+            <div style="font-size:.7rem;color:var(--text-d)">Blocks adult + forces SafeSearch + YouTube Restricted Mode.</div>
+            <div style="font-family:var(--mono);font-size:.65rem;color:var(--text-d);margin-top:3px">185.228.168.168 / 185.228.169.168</div>
+          </div>
+          <div onclick="applyParental('parental_adguard')" style="cursor:pointer;padding:12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;transition:all .15s" onmouseover="this.style.borderColor='var(--purple)'" onmouseout="this.style.borderColor='var(--border)'">
+            <div style="font-weight:600;font-size:.85rem;color:var(--purple)">AdGuard Family</div>
+            <div style="font-size:.7rem;color:var(--text-d)">Blocks adult content + ads + trackers.</div>
+            <div style="font-family:var(--mono);font-size:.65rem;color:var(--text-d);margin-top:3px">94.140.14.15 / 94.140.15.16</div>
+          </div>
+        </div>
+
+        <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
+          <button onclick="disableParental()" style="width:100%;background:var(--border);border:1px solid var(--red);color:var(--red);padding:10px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.8rem">DISABLE PARENTAL CONTROL</button>
+          <div style="font-size:.6rem;color:var(--text-d);margin-top:6px;text-align:center">Switches back to default ISP DNS. Router will reboot to apply.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
 <!-- ═══ DNS VIEW ═══ -->
 <div class="view" id="v-dns">
 <div class="act-grid">
@@ -419,6 +501,9 @@ button:hover{filter:brightness(1.2)}
   </div>
 </div>
 </div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
 
 <!-- Custom Modal -->
 <div class="modal-bg" id="modal-bg">
@@ -931,7 +1016,7 @@ async function loadHourly(ip,name){
 }
 
 /* ══ Tab switch enhanced ══ */
-const TAB_IDS=['overview','activity','dns','control','reports','router'];
+const TAB_IDS=['overview','activity','dns','control','reports','router','dnsctl'];
 function switchTab(id){
   const tabs=document.querySelectorAll('.tab');
   TAB_IDS.forEach((tid,i)=>{if(tabs[i])tabs[i].classList.toggle('active',tid===id)});
@@ -943,20 +1028,19 @@ function switchTab(id){
   if(id==='control'){loadBlocklist();buildDevBtns()}
   if(id==='reports'){loadReports();buildReportDevBtns()}
   if(id==='router')loadRouterTab();
+  if(id==='dnsctl')loadDnsControl();
 }
 
 /* ══ Router Control ══ */
 async function routerAction(action,data){
-  const msgEl=document.getElementById('router-msg');
-  msgEl.style.display='block';msgEl.style.color='var(--cyan)';msgEl.textContent='Sending command...';
+  toast('Sending command...','info',2000);
   try{
     const res=await fetch('/api/router/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
     const d=await res.json();
-    if(d.ok){msgEl.style.color='var(--green)';msgEl.textContent=d.msg||'Done!'}
-    else{msgEl.style.color='var(--red)';msgEl.textContent='Error: '+(d.error||'unknown')}
-    if(action==='reboot')msgEl.textContent+=' Page will reconnect in ~60s.';
+    if(d.ok){toast(d.msg||'Done!','success',6000)}
+    else{toast('Error: '+(d.error||'unknown'),'error')}
     setTimeout(()=>{loadRouterTab();refresh()},3000);
-  }catch(e){msgEl.style.color='var(--red)';msgEl.textContent='Failed: '+e.message}
+  }catch(e){toast('Failed: '+e.message,'error')}
 }
 
 async function loadRouterTab(){
@@ -1025,6 +1109,111 @@ function buildReportDevBtns(){
   el.innerHTML=Object.values(devMap).map(d=>
     `<button onclick="loadHourly('${d.ip}','${esc(d.name)}')" style="background:var(--bg-card);border:1px solid var(--border);color:var(--cyan);padding:4px 10px;border-radius:4px;cursor:pointer;font-size:.7rem;font-family:var(--mono)">${DEV_ICONS[d.device_type]||''} ${d.name}</button>`
   ).join('');
+}
+
+/* ══ Toast ══ */
+function toast(msg,type='info',duration=4000){
+  const el=document.getElementById('toast');
+  el.textContent=msg;el.className='toast '+type;
+  setTimeout(()=>el.classList.add('show'),10);
+  setTimeout(()=>el.classList.remove('show'),duration);
+}
+
+/* ══ IP validation ══ */
+function isValidIP(ip){
+  if(!ip)return false;
+  const parts=ip.split('.');
+  if(parts.length!==4)return false;
+  return parts.every(p=>{const n=parseInt(p);return!isNaN(n)&&n>=0&&n<=255&&String(n)===p});
+}
+
+/* ══ DNS Control ══ */
+async function loadDnsControl(){
+  try{
+    const d=await(await fetch('/api/router/dns')).json();
+    if(d.error){toast(d.error,'error');return}
+
+    // Current DNS display
+    const cur=document.getElementById('dns-current');
+    const wanDns=d.wan_dns.filter(x=>x).join(' / ')||'Auto (ISP)';
+    const dhcpDns=d.dhcp_dns.filter(x=>x).join(' / ')||'Router default';
+    cur.innerHTML=`<div style="margin-bottom:4px"><span style="color:var(--text-d)">WAN DNS:</span> <span style="color:var(--cyan)">${wanDns}</span> <span style="color:var(--text-d)">(${d.wan_mode==='0'?'Auto':'Manual'})</span></div>
+      <div><span style="color:var(--text-d)">DHCP DNS:</span> <span style="color:var(--green)">${dhcpDns}</span></div>`;
+
+    // Presets
+    const presEl=document.getElementById('dns-presets');
+    presEl.innerHTML=Object.entries(d.presets).filter(([k])=>!k.startsWith('parental')).map(([k,name])=>
+      `<button onclick="applyDnsPreset('${k}')" style="text-align:left;padding:8px 14px;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:6px;cursor:pointer;font-size:.8rem">
+        <span style="color:var(--cyan);font-weight:600">${name}</span>
+      </button>`
+    ).join('');
+
+    // Parental status
+    const dot=document.getElementById('parental-dot');
+    const label=document.getElementById('parental-label');
+    const desc=document.getElementById('parental-desc');
+    if(d.parental!=='off'){
+      dot.style.background='var(--green)';dot.style.boxShadow='0 0 8px var(--green)';
+      label.textContent='ACTIVE';label.style.color='var(--green)';
+      const pName=d.presets[d.parental]||'Parental DNS';
+      desc.textContent='Adult content is being blocked via '+pName;
+    }else{
+      dot.style.background='var(--red)';dot.style.boxShadow='0 0 8px var(--red)';
+      label.textContent='INACTIVE';label.style.color='var(--red)';
+      desc.textContent='No content filtering active — all websites accessible';
+    }
+  }catch(e){toast('Failed to load DNS settings','error')}
+}
+
+async function applyDnsPreset(preset){
+  const ok=await modalShow('Change DNS','Router will reboot to apply new DNS settings (~60 seconds).','Apply & Reboot','btn-warn');
+  if(!ok)return;
+  toast('Applying DNS preset...','info');
+  try{
+    const res=await fetch('/api/router/dns',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({preset})});
+    const d=await res.json();
+    if(d.ok){toast(d.msg,'success',8000)}else{toast(d.error||'Failed','error')}
+  }catch(e){toast('Failed: '+e.message,'error')}
+}
+
+async function applyParental(preset){
+  const ok=await modalShow('Enable Parental Control','This will block adult content on ALL devices connected to this WiFi. Router will reboot to apply (~60 seconds).','Enable & Reboot','btn-warn');
+  if(!ok)return;
+  toast('Enabling parental control...','info');
+  try{
+    const res=await fetch('/api/router/dns',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({preset})});
+    const d=await res.json();
+    if(d.ok){toast(d.msg,'success',8000)}else{toast(d.error||'Failed','error')}
+  }catch(e){toast('Failed: '+e.message,'error')}
+}
+
+async function disableParental(){
+  const ok=await modalShow('Disable Parental Control','Adult content will no longer be blocked. Router will reboot to apply.','Disable & Reboot','btn-danger');
+  if(!ok)return;
+  toast('Disabling parental control...','info');
+  try{
+    const res=await fetch('/api/router/dns',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({preset:'default'})});
+    const d=await res.json();
+    if(d.ok){toast(d.msg,'success',8000)}else{toast(d.error||'Failed','error')}
+  }catch(e){toast('Failed: '+e.message,'error')}
+}
+
+async function applyCustomDns(){
+  const dns1=document.getElementById('custom-dns1').value.trim();
+  const dns2=document.getElementById('custom-dns2').value.trim();
+  const dns3=document.getElementById('custom-dns3').value.trim();
+  if(!dns1){toast('Primary DNS is required','error');return}
+  if(!isValidIP(dns1)){toast('Primary DNS is not a valid IP address','error');return}
+  if(dns2&&!isValidIP(dns2)){toast('Secondary DNS is not a valid IP address','error');return}
+  if(dns3&&!isValidIP(dns3)){toast('Tertiary DNS is not a valid IP address','error');return}
+  const ok=await modalShow('Apply Custom DNS','Router will reboot to apply new DNS settings.','Apply & Reboot','btn-warn');
+  if(!ok)return;
+  toast('Applying custom DNS...','info');
+  try{
+    const res=await fetch('/api/router/dns',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dns1,dns2,dns3,mode:'1'})});
+    const d=await res.json();
+    if(d.ok){toast(d.msg,'success',8000)}else{toast(d.error||'Failed','error')}
+  }catch(e){toast('Failed: '+e.message,'error')}
 }
 
 /* ══ Confirm helper ══ */

@@ -1626,6 +1626,84 @@ class RouterControl:
         return True
 
 
+    # ── DNS Control ──────────────────────────────────────────────────────
+    DNS_PRESETS = {
+        "default": {"name": "Default (ISP)", "dns1": "", "dns2": "", "dns3": "", "mode": "0"},
+        "google": {"name": "Google DNS", "dns1": "8.8.8.8", "dns2": "8.8.4.4", "dns3": "", "mode": "1"},
+        "cloudflare": {"name": "Cloudflare DNS", "dns1": "1.1.1.1", "dns2": "1.0.0.1", "dns3": "", "mode": "1"},
+        "parental_cloudflare": {"name": "Cloudflare Family (blocks adult)", "dns1": "1.1.1.3", "dns2": "1.0.0.3", "dns3": "", "mode": "1"},
+        "parental_opendns": {"name": "OpenDNS FamilyShield (blocks adult)", "dns1": "208.67.222.123", "dns2": "208.67.220.123", "dns3": "", "mode": "1"},
+        "parental_cleanbrowsing": {"name": "CleanBrowsing Family (blocks adult + safe search)", "dns1": "185.228.168.168", "dns2": "185.228.169.168", "dns3": "", "mode": "1"},
+        "parental_adguard": {"name": "AdGuard Family (blocks adult + ads)", "dns1": "94.140.14.15", "dns2": "94.140.15.16", "dns3": "", "mode": "1"},
+    }
+
+    def get_dns_settings(self):
+        """Get current DNS settings from both dns.htm and dhcpd.htm."""
+        # WAN DNS (router's own DNS)
+        r = self._get("dns.htm")
+        wan_mode = "0"
+        if 'value="1" name="dnsMode"' in r.text and "checked" in r.text.split('value="1"')[1][:50]:
+            wan_mode = "1"
+        elif 'checked' in r.text.split('value="0"')[1][:50]:
+            wan_mode = "0"
+
+        wan_dns = re.findall(r'name="dns[123]".*?value=\s*\n?\s*([^\s<]+)', r.text)
+
+        # DHCP DNS (what devices get)
+        r2 = self._get("dhcpd.htm")
+        dhcp_dns = re.findall(r'name="dns[123]".*?value=\s*\n?\s*([^\s<]+)', r2.text)
+
+        # Detect if parental control is active
+        parental = "off"
+        all_dns = wan_dns + dhcp_dns
+        parental_ips = {"1.1.1.3", "1.0.0.3", "208.67.222.123", "208.67.220.123",
+                        "185.228.168.168", "185.228.169.168", "94.140.14.15", "94.140.15.16"}
+        if any(d in parental_ips for d in all_dns):
+            parental = "on"
+            for preset_id, preset in self.DNS_PRESETS.items():
+                if preset["dns1"] in all_dns and preset_id.startswith("parental_"):
+                    parental = preset_id
+
+        return {
+            "wan_mode": wan_mode,
+            "wan_dns": wan_dns,
+            "dhcp_dns": dhcp_dns,
+            "parental": parental,
+            "presets": {k: v["name"] for k, v in self.DNS_PRESETS.items()},
+        }
+
+    def set_dns(self, dns1, dns2="", dns3="", mode="1"):
+        """Set DNS on both WAN (dns.htm) and DHCP (dhcpd.htm)."""
+        # Set WAN DNS
+        self._post("form2Dns.cgi", {
+            "dnsMode": mode,
+            "dns1": dns1, "dns2": dns2, "dns3": dns3,
+            "submit.htm?dns.htm": "Send",
+        })
+        # Set DHCP DNS (what devices receive)
+        if mode == "1" and dns1:
+            self._post("form2Dhcpd.cgi", {
+                "lan_ip": "192.168.1.1", "lan_mask": "255.255.255.0",
+                "dhcpmode": "2",
+                "lan1": "lan1", "lan2": "lan2", "lan3": "lan3", "lan4": "lan4",
+                "wlan": "wlan", "vap0": "vap0", "vap1": "vap1", "vap2": "vap2", "vap3": "vap3",
+                "dhcpRangeStart": "192.168.1.2", "dhcpRangeEnd": "192.168.1.254",
+                "dhcpSubnetMask": "255.255.255.0", "dfgw": "192.168.1.1",
+                "ltime": "1440", "dname": "",
+                "dns1": dns1, "dns2": dns2 or "8.8.8.8", "dns3": dns3 or "8.8.4.4",
+                "relayaddr": "192.168.2.242",
+                "submit.htm?dhcpd.htm": "Send",
+            })
+        return True
+
+    def set_dns_preset(self, preset_id):
+        """Apply a DNS preset (default, google, parental, etc.)."""
+        preset = self.DNS_PRESETS.get(preset_id)
+        if not preset:
+            return False
+        return self.set_dns(preset["dns1"], preset["dns2"], preset["dns3"], preset["mode"])
+
+
 router_ctl = RouterControl()
 
 
@@ -1741,6 +1819,36 @@ def api_router_wifi():
         else:
             router_ctl.disable_wifi()
             return jsonify({"ok": True, "msg": "WiFi disabled"})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/router/dns", methods=["GET"])
+def api_router_dns_get():
+    try:
+        return jsonify(router_ctl.get_dns_settings())
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/router/dns", methods=["POST"])
+def api_router_dns_set():
+    data = request.json or {}
+    try:
+        preset = data.get("preset")
+        if preset:
+            router_ctl.set_dns_preset(preset)
+            name = router_ctl.DNS_PRESETS.get(preset, {}).get("name", preset)
+        else:
+            dns1 = data.get("dns1", "")
+            dns2 = data.get("dns2", "")
+            dns3 = data.get("dns3", "")
+            mode = data.get("mode", "1")
+            router_ctl.set_dns(dns1, dns2, dns3, mode)
+            name = f"Custom ({dns1})"
+        # Auto-reboot so changes take effect
+        router_ctl.reboot()
+        return jsonify({"ok": True, "msg": f"DNS set to {name}. Router rebooting to apply changes (~60s)..."})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
