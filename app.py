@@ -2134,6 +2134,72 @@ def api_diagnostics():
     })
 
 
+# ── Data Export API ────────────────────────────────────────────────────────
+@app.route("/api/export/csv/<report_type>")
+def api_export_csv(report_type):
+    """Export data as CSV. Types: devices, dns, bandwidth, screentime."""
+    import io
+    import csv
+
+    conn = get_db()
+    today = datetime.now().strftime("%Y-%m-%d")
+    output = io.StringIO()
+    writer = csv.writer(output)
+
+    if report_type == "devices":
+        writer.writerow(["Name", "IP", "MAC", "Vendor", "Type", "First Seen", "Last Seen"])
+        rows = conn.execute("SELECT * FROM devices ORDER BY last_seen DESC").fetchall()
+        for r in rows:
+            name = r["custom_name"] if r["custom_name"] else r["name"]
+            writer.writerow([name, r["ip"], r["mac"], r["vendor"], r["device_type"], r["first_seen"], r["last_seen"]])
+
+    elif report_type == "dns":
+        writer.writerow(["Timestamp", "Client IP", "Domain", "Query Type"])
+        rows = conn.execute("SELECT * FROM dns_log WHERE ts>=? ORDER BY ts DESC LIMIT 5000", (today,)).fetchall()
+        for r in rows:
+            writer.writerow([r["ts"], r["client_ip"], r["domain"], r["query_type"]])
+
+    elif report_type == "bandwidth":
+        writer.writerow(["Device", "MAC", "TX Packets", "RX Packets", "Est. MB"])
+        rows = conn.execute(
+            """SELECT d.name, d.custom_name, b.mac,
+                      MIN(b.tx_packets) as tx_min, MAX(b.tx_packets) as tx_max,
+                      MIN(b.rx_packets) as rx_min, MAX(b.rx_packets) as rx_max
+               FROM bandwidth b JOIN devices d ON b.mac=d.mac
+               WHERE b.ts>=? GROUP BY b.mac ORDER BY (MAX(b.tx_packets)-MIN(b.tx_packets)) DESC""",
+            (today,),
+        ).fetchall()
+        for r in rows:
+            name = r["custom_name"] if r["custom_name"] else r["name"]
+            tx = max(0, (r["tx_max"] or 0) - (r["tx_min"] or 0))
+            rx = max(0, (r["rx_max"] or 0) - (r["rx_min"] or 0))
+            writer.writerow([name, r["mac"], tx, rx, round((tx + rx) * 500 / 1024 / 1024, 1)])
+
+    elif report_type == "screentime":
+        ip = request.args.get("ip", "")
+        writer.writerow(["App", "Category", "Duration (min)", "Connections", "First Seen", "Last Seen"])
+        if ip:
+            rows = conn.execute(
+                "SELECT domain, COUNT(*) as cnt, MIN(ts) as first, MAX(ts) as last FROM dns_log WHERE client_ip=? AND ts>=? GROUP BY domain ORDER BY cnt DESC",
+                (ip, today),
+            ).fetchall()
+            for r in rows:
+                svc = classify_domain(r["domain"])
+                writer.writerow([svc["name"], svc["category"], round(r["cnt"] * 0.5, 1), r["cnt"], r["first"][11:19], r["last"][11:19]])
+
+    else:
+        conn.close()
+        return jsonify({"error": f"Unknown report type: {report_type}"}), 400
+
+    conn.close()
+    from flask import Response
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": f"attachment;filename=netsight_{report_type}_{today}.csv"},
+    )
+
+
 # ── Speed Test API ─────────────────────────────────────────────────────────
 @app.route("/api/speedtest", methods=["POST"])
 def api_speedtest():

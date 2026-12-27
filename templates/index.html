@@ -194,6 +194,7 @@ button:hover{filter:brightness(1.2)}
     <span>CH: <span class="v" id="h-ch">—</span></span>
     <span>DSL: <span class="v" id="h-dsl">—</span></span>
     <span id="h-clock" style="color:var(--cyan)"></span>
+    <a href="#" id="notif-btn" style="color:var(--text-d);text-decoration:none;font-size:.65rem;padding:4px 8px;border:1px solid var(--border);border-radius:4px" onclick="enableNotifications();return false" title="Enable browser notifications">\u{1F514}</a>
     <a href="#" style="color:var(--red);text-decoration:none;font-size:.7rem;padding:4px 10px;border:1px solid var(--red);border-radius:4px" onclick="doLogout();return false">LOGOUT</a>
   </div>
 </div>
@@ -333,7 +334,13 @@ button:hover{filter:brightness(1.2)}
 <div class="view" id="v-reports">
 <div class="act-grid">
   <div class="act-panel">
-    <div class="ph">Daily Usage — Last 7 Days</div>
+    <div class="ph">Daily Usage — Last 7 Days
+      <div style="display:flex;gap:4px">
+        <a href="/api/export/csv/devices" style="font-size:.55rem;padding:2px 6px;border:1px solid var(--border);border-radius:3px;color:var(--cyan);text-decoration:none">Devices CSV</a>
+        <a href="/api/export/csv/bandwidth" style="font-size:.55rem;padding:2px 6px;border:1px solid var(--border);border-radius:3px;color:var(--green);text-decoration:none">Bandwidth CSV</a>
+        <a href="/api/export/csv/dns" style="font-size:.55rem;padding:2px 6px;border:1px solid var(--border);border-radius:3px;color:var(--orange);text-decoration:none">DNS CSV</a>
+      </div>
+    </div>
     <div style="padding:12px 14px;height:220px"><canvas id="weeklyChart"></canvas></div>
     <div class="pb" id="daily-reports"></div>
   </div>
@@ -688,7 +695,7 @@ Chart.defaults.font.family="'SF Mono',monospace";Chart.defaults.font.size=10;
 async function refresh(){
   try{
     const d=await(await fetch('/api/overview')).json();
-    updHeader(d.router);updStats(d);updDevList(d.devices);updAlerts(d.alerts,d.events);updPing(d.ping_history);
+    updHeader(d.router);updStats(d);updDevList(d.devices);updAlerts(d.alerts,d.events);updPing(d.ping_history);checkDeviceChanges(d.devices);
     if(selMac){loadDevBw(selMac);loadDevActivity(selMac);}else loadAllBw();
     loadFeed();
   }catch(e){console.error('Refresh:',e)}
@@ -1636,6 +1643,43 @@ async function changeRouterCreds(){
   if(d.ok){msg.style.color='var(--green)';msg.textContent='Router credentials updated! Restart app to apply.'}
   else{msg.style.color='var(--red)';msg.textContent=d.error||'Failed'}
 }
+
+/* ══ Browser Notifications ══ */
+let notifEnabled=false;
+let lastDeviceSet=new Set();
+async function enableNotifications(){
+  if(!('Notification' in window)){toast('Browser does not support notifications','error');return}
+  const perm=await Notification.requestPermission();
+  if(perm==='granted'){notifEnabled=true;toast('Notifications enabled','success');
+    // Save state
+    localStorage.setItem('netsight_notif','1');
+  }else{toast('Notification permission denied','error')}
+}
+function sendNotif(title,body,icon){
+  if(!notifEnabled||Notification.permission!=='granted')return;
+  try{new Notification(title,{body,icon:icon||undefined,tag:title})}catch(e){}
+}
+function checkDeviceChanges(devices){
+  const currentSet=new Set(devices.filter(d=>d.online).map(d=>d.mac));
+  if(lastDeviceSet.size===0){lastDeviceSet=currentSet;return}
+  // New devices
+  currentSet.forEach(mac=>{
+    if(!lastDeviceSet.has(mac)){
+      const dev=devices.find(d=>d.mac===mac);
+      sendNotif('Device Connected',`${dev?dev.name:mac} joined the network`);
+    }
+  });
+  // Disconnected devices
+  lastDeviceSet.forEach(mac=>{
+    if(!currentSet.has(mac)){
+      const dev=devMap[mac];
+      sendNotif('Device Disconnected',`${dev?dev.name:mac} left the network`);
+    }
+  });
+  lastDeviceSet=currentSet;
+}
+// Auto-enable if previously enabled
+if(localStorage.getItem('netsight_notif')==='1'&&Notification.permission==='granted')notifEnabled=true;
 
 refresh();tick();
 setInterval(refresh,10000);
