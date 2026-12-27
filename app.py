@@ -1853,6 +1853,203 @@ def api_router_dns_set():
         return jsonify({"error": str(e)}), 500
 
 
+# ── Diagnostics API ─────────────────────────────────────────────────────────
+@app.route("/api/diagnostics")
+def api_diagnostics():
+    """Full network diagnostics: health, nearby WiFi, channel analysis, top users."""
+    issues = []
+    score = 100  # health score out of 100
+
+    # 1. Ping / latency
+    lat = ping_stats.get("latency", 0)
+    loss = ping_stats.get("loss", 0)
+    jitter = ping_stats.get("jitter", 0)
+    if lat < 0 or loss >= 100:
+        issues.append({"level": "critical", "msg": "No internet connection", "fix": "Reboot router"})
+        score -= 40
+    elif loss > 10:
+        issues.append({"level": "warning", "msg": f"High packet loss: {loss}%", "fix": "Reboot router or check DSL line"})
+        score -= 20
+    elif loss > 2:
+        issues.append({"level": "info", "msg": f"Minor packet loss: {loss}%", "fix": "Monitor — may resolve itself"})
+        score -= 5
+    if lat > 200:
+        issues.append({"level": "warning", "msg": f"High latency: {lat:.0f}ms", "fix": "Too many devices or ISP issue"})
+        score -= 15
+    elif lat > 100:
+        issues.append({"level": "info", "msg": f"Moderate latency: {lat:.0f}ms", "fix": "Normal for ADSL"})
+        score -= 5
+    if jitter > 50:
+        issues.append({"level": "warning", "msg": f"High jitter: {jitter:.0f}ms", "fix": "Unstable connection — reboot may help"})
+        score -= 10
+
+    # 2. DSL speed
+    dsl_down = realtime_stats.get("dsl_downstream", "")
+    dsl_up = realtime_stats.get("dsl_upstream", "")
+    try:
+        down_kbps = int(dsl_down.split()[0])
+        if down_kbps < 5000:
+            issues.append({"level": "warning", "msg": f"Low download speed: {down_kbps} kbps", "fix": "Check DSL cable or contact ISP"})
+            score -= 15
+        elif down_kbps < 10000:
+            issues.append({"level": "info", "msg": f"Moderate download: {down_kbps} kbps", "fix": "Normal for ADSL line"})
+    except Exception:
+        pass
+
+    # 3. Connected devices load
+    conn = get_db()
+    today = datetime.now().strftime("%Y-%m-%d")
+    devices = conn.execute("SELECT * FROM devices ORDER BY last_seen DESC").fetchall()
+    online = [d for d in devices if _is_recent(d["last_seen"], minutes=3)]
+    if len(online) > 8:
+        issues.append({"level": "warning", "msg": f"{len(online)} devices connected — network may be overloaded", "fix": "Disconnect unused devices"})
+        score -= 10
+
+    # 4. Top users by bandwidth today
+    bw_rows = conn.execute(
+        """SELECT b.mac, d.name, d.device_type,
+                  MIN(b.tx_packets) as tx_min, MAX(b.tx_packets) as tx_max,
+                  MIN(b.rx_packets) as rx_min, MAX(b.rx_packets) as rx_max
+           FROM bandwidth b JOIN devices d ON b.mac=d.mac
+           WHERE b.ts>=? GROUP BY b.mac ORDER BY (MAX(b.tx_packets)-MIN(b.tx_packets)) DESC""",
+        (today,),
+    ).fetchall()
+    top_users = []
+    for r in bw_rows:
+        tx = max(0, (r["tx_max"] or 0) - (r["tx_min"] or 0))
+        rx = max(0, (r["rx_max"] or 0) - (r["rx_min"] or 0))
+        total = tx + rx
+        # Estimate MB (rough: avg packet ~500 bytes)
+        est_mb = round(total * 500 / 1024 / 1024, 1)
+        top_users.append({
+            "name": r["name"], "mac": r["mac"], "device_type": r["device_type"],
+            "tx_packets": tx, "rx_packets": rx, "total_packets": total,
+            "est_mb": est_mb,
+        })
+
+    # 5. Top users by DNS (app usage)
+    dns_users = conn.execute(
+        """SELECT d.name, dl.client_ip, COUNT(*) as cnt
+           FROM dns_log dl LEFT JOIN devices d ON dl.client_ip=d.ip
+           WHERE dl.ts>=? GROUP BY dl.client_ip ORDER BY cnt DESC""",
+        (today,),
+    ).fetchall()
+
+    conn.close()
+
+    # 6. Nearby WiFi scan
+    nearby = []
+    channel_map = defaultdict(int)  # channel -> count of networks
+    our_channel = realtime_stats.get("wifi_channel", "")
+    try:
+        result = subprocess.run(
+            ["system_profiler", "SPAirPortDataType"],
+            capture_output=True, text=True, timeout=15,
+        )
+        # Parse current network
+        cur_match = re.search(r"Signal / Noise: (-?\d+) dBm / (-?\d+) dBm", result.stdout)
+        our_signal = int(cur_match.group(1)) if cur_match else 0
+        our_noise = int(cur_match.group(2)) if cur_match else -90
+
+        # Parse other networks
+        other_section = result.stdout.split("Other Local Wi-Fi Networks:")
+        if len(other_section) > 1:
+            blocks = re.split(r"\n\s{12}\S", other_section[1])
+            for block in blocks:
+                ch_m = re.search(r"Channel: (\d+)", block)
+                sig_m = re.search(r"Signal / Noise: (-?\d+) dBm / (-?\d+) dBm", block)
+                sec_m = re.search(r"Security: (.+)", block)
+                if ch_m and sig_m:
+                    ch = int(ch_m.group(1))
+                    sig = int(sig_m.group(1))
+                    if sig != 0:  # skip dummy entries
+                        channel_map[ch] += 1
+                        nearby.append({
+                            "channel": ch,
+                            "signal": sig,
+                            "security": sec_m.group(1).strip() if sec_m else "Unknown",
+                            "strength": "Strong" if sig > -50 else "Medium" if sig > -70 else "Weak",
+                        })
+    except Exception:
+        pass
+
+    # Count our channel too
+    if our_channel:
+        our_ch = int(our_channel)
+        competitors = channel_map.get(our_ch, 0)
+        # Also count overlapping channels (within +/-2 for 20MHz)
+        overlap = sum(channel_map.get(c, 0) for c in range(our_ch - 2, our_ch + 3) if c != our_ch and c > 0 and c <= 13)
+        if competitors > 0:
+            issues.append({
+                "level": "warning",
+                "msg": f"Channel {our_ch} has {competitors} competing network{'s' if competitors > 1 else ''}",
+                "fix": f"Change channel — see recommendation below",
+            })
+            score -= min(20, competitors * 8)
+        if overlap > 0:
+            issues.append({
+                "level": "info",
+                "msg": f"{overlap} nearby network{'s' if overlap > 1 else ''} on overlapping channels",
+                "fix": "Consider switching to a non-overlapping channel (1, 6, or 11)",
+            })
+            score -= min(10, overlap * 3)
+
+    # 7. Best channel recommendation
+    # Score each of channels 1, 6, 11 (non-overlapping)
+    channel_scores = {}
+    for ch in [1, 6, 11]:
+        # Count networks on this channel and overlapping (+/-2)
+        direct = channel_map.get(ch, 0)
+        near = sum(channel_map.get(c, 0) for c in range(ch - 2, ch + 3) if c != ch and c > 0 and c <= 13)
+        # Also weight by signal strength of competitors
+        strong_on_ch = sum(1 for n in nearby if n["channel"] == ch and n["signal"] > -60)
+        channel_scores[ch] = {
+            "channel": ch,
+            "networks": direct,
+            "overlapping": near,
+            "strong_competitors": strong_on_ch,
+            "score": max(0, 100 - direct * 25 - near * 10 - strong_on_ch * 15),
+        }
+    best_ch = max(channel_scores.values(), key=lambda x: x["score"])
+
+    # 8. Uptime check
+    uptime = realtime_stats.get("router_uptime", "")
+    needs_reboot = False
+    try:
+        days = int(uptime.split()[0]) if uptime else 0
+        if days > 14:
+            issues.append({"level": "info", "msg": f"Router uptime: {uptime} — consider periodic reboot", "fix": "Reboot to clear memory and refresh connections"})
+            needs_reboot = True
+            score -= 5
+    except Exception:
+        pass
+
+    score = max(0, min(100, score))
+    health = "Excellent" if score >= 85 else "Good" if score >= 70 else "Fair" if score >= 50 else "Poor" if score >= 30 else "Critical"
+
+    return jsonify({
+        "health": {"score": score, "label": health, "needs_reboot": needs_reboot or score < 50},
+        "connection": {
+            "latency": lat, "loss": loss, "jitter": jitter,
+            "dsl_down": dsl_down, "dsl_up": dsl_up,
+            "signal": our_signal if 'our_signal' in dir() else 0,
+            "noise": our_noise if 'our_noise' in dir() else -90,
+        },
+        "devices": {"online": len(online), "total": len(devices)},
+        "issues": issues,
+        "top_users": top_users[:6],
+        "dns_users": [{"name": r["name"] or r["client_ip"], "queries": r["cnt"]} for r in dns_users[:6]],
+        "nearby_networks": sorted(nearby, key=lambda x: -x["signal"]),
+        "channel_analysis": {
+            "current": int(our_channel) if our_channel else 0,
+            "scores": list(channel_scores.values()),
+            "best": best_ch,
+            "channel_map": dict(channel_map),
+        },
+        "uptime": uptime,
+    })
+
+
 # ── Settings API ────────────────────────────────────────────────────────────
 @app.route("/api/settings/dashboard-password", methods=["POST"])
 def api_change_dashboard_pass():

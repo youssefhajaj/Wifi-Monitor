@@ -216,6 +216,7 @@ button:hover{filter:brightness(1.2)}
   <div class="tab" onclick="switchTab('control')">Control Panel</div>
   <div class="tab" onclick="switchTab('reports')">Reports</div>
   <div class="tab" onclick="switchTab('router')">Router</div>
+  <div class="tab" onclick="switchTab('diag')">Diagnostics</div>
   <div class="tab" onclick="switchTab('dnsctl')">DNS Control</div>
 </div>
 
@@ -406,6 +407,78 @@ button:hover{filter:brightness(1.2)}
         <button onclick="changeRouterCreds()" style="background:var(--border);border:1px solid var(--cyan);color:var(--cyan);padding:6px 14px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.7rem">UPDATE ROUTER CREDENTIALS</button>
       </div>
       <div id="settings-msg" style="margin-top:8px;font-family:var(--mono);font-size:.7rem;display:none"></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ═══ DIAGNOSTICS VIEW ═══ -->
+<div class="view" id="v-diag">
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0;min-height:calc(100vh - 200px)">
+  <!-- Health -->
+  <div class="panel">
+    <div class="ph">Network Health</div>
+    <div class="pb">
+      <div style="padding:20px;text-align:center">
+        <div id="diag-score" style="font-size:3.5rem;font-weight:700;font-family:var(--mono)">—</div>
+        <div id="diag-label" style="font-size:1rem;font-weight:600;margin-bottom:4px">Loading...</div>
+        <div id="diag-sub" style="font-size:.7rem;color:var(--text-d)"></div>
+        <div id="diag-reboot-btn" style="margin-top:12px;display:none">
+          <button onclick="confirmAction('Reboot Router','Recommended to improve performance. All devices disconnect for ~60s.','Reboot',()=>routerAction('reboot',{}))" style="background:var(--orange);border:none;color:#000;padding:8px 20px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.8rem">REBOOT RECOMMENDED</button>
+        </div>
+      </div>
+      <!-- Connection stats -->
+      <div style="padding:0 14px 14px">
+        <div class="sh" style="padding:6px 0;border:none">Connection</div>
+        <div id="diag-conn" style="font-family:var(--mono);font-size:.75rem;line-height:2"></div>
+      </div>
+      <!-- Issues -->
+      <div style="padding:0 14px 14px">
+        <div class="sh" style="padding:6px 0;border:none">Issues <span class="cnt" id="diag-issue-cnt">0</span></div>
+        <div id="diag-issues"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Channel Analysis -->
+  <div class="panel">
+    <div class="ph">Channel Analysis</div>
+    <div class="pb">
+      <div style="padding:14px">
+        <div class="st-l" style="margin-bottom:8px">Your Channel</div>
+        <div id="diag-channel" style="display:flex;align-items:center;gap:12px;padding:10px;background:var(--bg);border-radius:6px;margin-bottom:14px">
+          <div style="font-size:2rem;font-weight:700;font-family:var(--mono);color:var(--cyan)" id="diag-ch-num">—</div>
+          <div id="diag-ch-info" style="font-size:.75rem;color:var(--text-d)"></div>
+        </div>
+
+        <div class="st-l" style="margin-bottom:8px">Best Channel Recommendation</div>
+        <div id="diag-best-ch" style="padding:12px;background:rgba(0,255,136,.05);border:1px solid var(--green);border-radius:8px;margin-bottom:14px"></div>
+
+        <div class="st-l" style="margin-bottom:8px">Channel Scores (1, 6, 11)</div>
+        <div id="diag-ch-scores" style="display:flex;gap:8px;margin-bottom:14px"></div>
+
+        <div class="st-l" style="margin-bottom:8px">Nearby Networks</div>
+        <div id="diag-nearby"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Users -->
+  <div class="panel">
+    <div class="ph">Top Users Today</div>
+    <div class="pb">
+      <div style="padding:14px">
+        <div class="st-l" style="margin-bottom:8px">By Bandwidth</div>
+        <div id="diag-top-bw"></div>
+      </div>
+      <div style="padding:0 14px 14px">
+        <div class="st-l" style="margin-bottom:8px">By App Usage (DNS Queries)</div>
+        <div id="diag-top-dns"></div>
+      </div>
+      <div style="padding:0 14px 14px">
+        <div class="st-l" style="margin-bottom:8px">Network Summary</div>
+        <div id="diag-summary" style="font-family:var(--mono);font-size:.75rem;line-height:2"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -1016,7 +1089,7 @@ async function loadHourly(ip,name){
 }
 
 /* ══ Tab switch enhanced ══ */
-const TAB_IDS=['overview','activity','dns','control','reports','router','dnsctl'];
+const TAB_IDS=['overview','activity','dns','control','reports','router','diag','dnsctl'];
 function switchTab(id){
   const tabs=document.querySelectorAll('.tab');
   TAB_IDS.forEach((tid,i)=>{if(tabs[i])tabs[i].classList.toggle('active',tid===id)});
@@ -1028,6 +1101,7 @@ function switchTab(id){
   if(id==='control'){loadBlocklist();buildDevBtns()}
   if(id==='reports'){loadReports();buildReportDevBtns()}
   if(id==='router')loadRouterTab();
+  if(id==='diag')loadDiagnostics();
   if(id==='dnsctl')loadDnsControl();
 }
 
@@ -1125,6 +1199,123 @@ function isValidIP(ip){
   const parts=ip.split('.');
   if(parts.length!==4)return false;
   return parts.every(p=>{const n=parseInt(p);return!isNaN(n)&&n>=0&&n<=255&&String(n)===p});
+}
+
+/* ══ Diagnostics ══ */
+async function loadDiagnostics(){
+  try{
+    const d=await(await fetch('/api/diagnostics')).json();
+    if(d.error){toast(d.error,'error');return}
+    const h=d.health;
+
+    // Health score
+    const scoreEl=document.getElementById('diag-score');
+    const color=h.score>=85?'var(--green)':h.score>=70?'var(--cyan)':h.score>=50?'var(--orange)':'var(--red)';
+    scoreEl.textContent=h.score+'/100';scoreEl.style.color=color;
+    document.getElementById('diag-label').textContent=h.label;
+    document.getElementById('diag-label').style.color=color;
+    document.getElementById('diag-sub').textContent=`Uptime: ${d.uptime||'unknown'} | ${d.devices.online} devices online`;
+    document.getElementById('diag-reboot-btn').style.display=h.needs_reboot?'block':'none';
+
+    // Connection
+    const c=d.connection;
+    document.getElementById('diag-conn').innerHTML=`
+      <div><span style="color:var(--text-d)">Latency:</span> <span style="color:${c.latency>150?'var(--red)':c.latency>80?'var(--orange)':'var(--green)'}">${c.latency>=0?c.latency.toFixed(1)+'ms':'DOWN'}</span></div>
+      <div><span style="color:var(--text-d)">Packet Loss:</span> <span style="color:${c.loss>5?'var(--red)':c.loss>0?'var(--orange)':'var(--green)'}">${c.loss}%</span></div>
+      <div><span style="color:var(--text-d)">Jitter:</span> <span style="color:${c.jitter>30?'var(--orange)':'var(--text)'}">${c.jitter.toFixed(1)}ms</span></div>
+      <div><span style="color:var(--text-d)">Download:</span> <span style="color:var(--blue)">${c.dsl_down||'—'}</span></div>
+      <div><span style="color:var(--text-d)">Upload:</span> <span style="color:var(--purple)">${c.dsl_up||'—'}</span></div>
+      <div><span style="color:var(--text-d)">Signal:</span> <span style="color:var(--cyan)">${c.signal} dBm</span> <span style="color:var(--text-d)">Noise: ${c.noise} dBm</span></div>`;
+
+    // Issues
+    document.getElementById('diag-issue-cnt').textContent=d.issues.length;
+    document.getElementById('diag-issues').innerHTML=d.issues.length?d.issues.map(i=>`
+      <div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.03);font-size:.75rem">
+        <span style="color:${i.level==='critical'?'var(--red)':i.level==='warning'?'var(--orange)':'var(--cyan)'};font-weight:600;width:14px;text-align:center">${i.level==='critical'?'!!':i.level==='warning'?'!':'i'}</span>
+        <div style="flex:1"><div>${i.msg}</div><div style="color:var(--text-d);font-size:.65rem">Fix: ${i.fix}</div></div>
+      </div>`).join(''):'<div style="color:var(--green);font-size:.8rem;padding:10px 0">No issues detected</div>';
+
+    // Channel
+    const ch=d.channel_analysis;
+    document.getElementById('diag-ch-num').textContent=ch.current||'?';
+    const competitors=ch.channel_map[ch.current]||0;
+    document.getElementById('diag-ch-info').innerHTML=`${competitors} competing network${competitors!==1?'s':''}<br>${competitors===0?'Clean channel':'Consider switching'}`;
+
+    // Best channel
+    const best=ch.best;
+    const isCurrent=best.channel===ch.current;
+    document.getElementById('diag-best-ch').innerHTML=`
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-weight:700;font-size:1.1rem;color:var(--green)">Channel ${best.channel} ${isCurrent?'(current)':''}</div>
+          <div style="font-size:.7rem;color:var(--text-d)">${best.networks} direct competitors, ${best.overlapping} overlapping, score: ${best.score}/100</div>
+        </div>
+        ${!isCurrent?`<button onclick="confirmAction('Switch to Channel ${best.channel}','WiFi will restart for ~20 seconds. Devices reconnect automatically.','Switch',()=>routerAction('channel',{channel:'${best.channel}'}),true)" style="background:var(--green);border:none;color:#000;padding:6px 14px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.75rem">SWITCH</button>`:'<span style="color:var(--green);font-size:.7rem">Already optimal</span>'}
+      </div>`;
+
+    // Channel scores
+    document.getElementById('diag-ch-scores').innerHTML=ch.scores.map(s=>{
+      const c2=s.channel===ch.current;
+      const sc=s.score>=80?'var(--green)':s.score>=50?'var(--orange)':'var(--red)';
+      return `<div style="flex:1;padding:10px;background:var(--bg);border:1px solid ${c2?'var(--cyan)':'var(--border)'};border-radius:8px;text-align:center">
+        <div style="font-size:1.2rem;font-weight:700;font-family:var(--mono);color:${sc}">${s.score}</div>
+        <div style="font-size:.8rem;font-weight:600">CH ${s.channel}</div>
+        <div style="font-size:.6rem;color:var(--text-d)">${s.networks} net, ${s.overlapping} overlap</div>
+        ${c2?'<div style="font-size:.55rem;color:var(--cyan);margin-top:2px">CURRENT</div>':''}
+      </div>`}).join('');
+
+    // Nearby networks
+    document.getElementById('diag-nearby').innerHTML=d.nearby_networks.map(n=>{
+      const isOurCh=n.channel===ch.current;
+      const sigColor=n.signal>-50?'var(--red)':n.signal>-70?'var(--orange)':'var(--green)';
+      const bars=n.signal>-50?4:n.signal>-60?3:n.signal>-70?2:1;
+      return `<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.03);font-size:.75rem">
+        <div style="display:flex;align-items:center;gap:6px">
+          <span style="font-family:var(--mono);color:${isOurCh?'var(--red)':'var(--text-d)'}">CH${n.channel}</span>
+          ${isOurCh?'<span style="color:var(--red);font-size:.55rem;font-weight:600">COMPETING</span>':''}
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span style="color:var(--text-d)">${n.signal}dBm</span>
+          <span style="color:${sigColor}">${'\u{2581}'.repeat(bars)}${'\u{2581}'.repeat(4-bars).replace(/./g,'\u{2581}')}</span>
+          <span style="color:var(--text-d);font-size:.6rem">${n.strength}</span>
+        </div>
+      </div>`}).join('')||'<div style="color:var(--text-d);font-size:.8rem">No nearby networks found</div>';
+
+    // Top users
+    const maxBw=Math.max(1,...d.top_users.map(u=>u.total_packets));
+    document.getElementById('diag-top-bw').innerHTML=d.top_users.map(u=>{
+      const pct=u.total_packets/maxBw*100;
+      return `<div style="margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;font-size:.75rem;margin-bottom:3px">
+          <span>${DEV_ICONS[u.device_type]||''} ${u.name}</span>
+          <span style="font-family:var(--mono);color:var(--cyan)">${u.est_mb} MB est.</span>
+        </div>
+        <div style="background:var(--border);border-radius:3px;height:6px;overflow:hidden">
+          <div style="width:${pct}%;height:100%;background:linear-gradient(90deg,var(--cyan),var(--blue));border-radius:3px"></div>
+        </div>
+        <div style="font-size:.6rem;color:var(--text-d);margin-top:1px">${fmt(u.tx_packets)} down / ${fmt(u.rx_packets)} up</div>
+      </div>`}).join('')||'<div style="color:var(--text-d);font-size:.8rem">No bandwidth data yet</div>';
+
+    // DNS users
+    const maxDns=Math.max(1,...d.dns_users.map(u=>u.queries));
+    document.getElementById('diag-top-dns').innerHTML=d.dns_users.map(u=>{
+      const pct=u.queries/maxDns*100;
+      return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+        <span style="flex:1;font-size:.75rem">${u.name}</span>
+        <div style="width:120px;background:var(--border);border-radius:3px;height:5px;overflow:hidden">
+          <div style="width:${pct}%;height:100%;background:var(--orange);border-radius:3px"></div>
+        </div>
+        <span style="font-family:var(--mono);font-size:.7rem;color:var(--orange);width:50px;text-align:right">${fmt(u.queries)}</span>
+      </div>`}).join('')||'<div style="color:var(--text-d);font-size:.8rem">No DNS data yet</div>';
+
+    // Summary
+    document.getElementById('diag-summary').innerHTML=`
+      <div><span style="color:var(--text-d)">Online:</span> <span style="color:var(--cyan)">${d.devices.online}</span> / ${d.devices.total} devices</div>
+      <div><span style="color:var(--text-d)">Uptime:</span> <span style="color:var(--text)">${d.uptime||'—'}</span></div>
+      <div><span style="color:var(--text-d)">Channel:</span> <span style="color:var(--cyan)">${ch.current}</span> (${competitors} competitors)</div>
+      <div><span style="color:var(--text-d)">Best channel:</span> <span style="color:var(--green)">${best.channel}</span> (score ${best.score}/100)</div>`;
+
+  }catch(e){toast('Diagnostics failed: '+e.message,'error')}
 }
 
 /* ══ DNS Control ══ */
