@@ -316,6 +316,11 @@ button:hover{filter:brightness(1.2)}
     <div class="pb" id="hourly-detail"></div>
   </div>
 </div>
+<!-- Connection history -->
+<div style="border-top:1px solid var(--border)">
+  <div class="ph">Connection History — Last 7 Days <button onclick="loadConnHistory()" style="background:var(--border);border:none;color:var(--cyan);padding:3px 10px;border-radius:4px;cursor:pointer;font-size:.6rem;font-family:var(--mono)">REFRESH</button></div>
+  <div id="conn-history" style="padding:14px;overflow-x:auto"></div>
+</div>
 </div>
 
 <!-- ═══ ROUTER VIEW ═══ -->
@@ -1099,7 +1104,7 @@ function switchTab(id){
   if(id==='activity')loadGlobalActivity();
   if(id==='dns')loadDnsView();
   if(id==='control'){loadBlocklist();buildDevBtns()}
-  if(id==='reports'){loadReports();buildReportDevBtns()}
+  if(id==='reports'){loadReports();buildReportDevBtns();loadConnHistory()}
   if(id==='router')loadRouterTab();
   if(id==='diag')loadDiagnostics();
   if(id==='dnsctl')loadDnsControl();
@@ -1199,6 +1204,53 @@ function isValidIP(ip){
   const parts=ip.split('.');
   if(parts.length!==4)return false;
   return parts.every(p=>{const n=parseInt(p);return!isNaN(n)&&n>=0&&n<=255&&String(n)===p});
+}
+
+/* ══ Connection History ══ */
+async function loadConnHistory(){
+  try{
+    const d=await(await fetch('/api/connection_history')).json();
+    const el=document.getElementById('conn-history');
+    if(!d.devices.length){el.innerHTML='<div style="color:var(--text-d)">No data yet</div>';return}
+
+    // Build heatmap: each device is a row, each hour is a cell
+    const cellW=4,cellH=18,gap=2;
+    const totalHours=d.hours_labels.length;
+    // Show day labels
+    let dayLabels='';
+    let lastDay='';
+    d.hours_labels.forEach((h,i)=>{
+      const day=h.substring(0,5);
+      if(day!==lastDay){
+        dayLabels+=`<span style="position:absolute;left:${130+i*cellW}px;font-size:.55rem;color:var(--text-d)">${day}</span>`;
+        lastDay=day;
+      }
+    });
+
+    let html=`<div style="position:relative;min-width:${130+totalHours*cellW+20}px">`;
+    html+=`<div style="height:14px;position:relative;margin-bottom:4px">${dayLabels}</div>`;
+
+    d.devices.forEach(dev=>{
+      const ico=DEV_ICONS[dev.device_type]||DEV_ICONS.unknown;
+      html+=`<div style="display:flex;align-items:center;margin-bottom:${gap}px">`;
+      html+=`<div style="width:130px;font-size:.7rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding-right:8px">${ico} ${dev.name} <span style="color:var(--text-d);font-size:.55rem">${dev.online_pct}%</span></div>`;
+      html+=`<div style="display:flex;gap:0">`;
+      dev.timeline.forEach((on,i)=>{
+        const color=on?'var(--green)':'rgba(255,255,255,.04)';
+        html+=`<div style="width:${cellW}px;height:${cellH}px;background:${color};border-radius:1px" title="${dev.name}: ${d.hours_labels[i]} ${on?'online':'offline'}"></div>`;
+      });
+      html+=`</div></div>`;
+    });
+
+    // Legend
+    html+=`<div style="margin-top:8px;font-size:.6rem;color:var(--text-d);display:flex;gap:12px;align-items:center;padding-left:130px">
+      <span><span style="display:inline-block;width:10px;height:10px;background:var(--green);border-radius:2px;vertical-align:middle"></span> Online</span>
+      <span><span style="display:inline-block;width:10px;height:10px;background:rgba(255,255,255,.04);border-radius:2px;vertical-align:middle"></span> Offline</span>
+      <span>Each cell = 1 hour</span>
+    </div>`;
+    html+=`</div>`;
+    el.innerHTML=html;
+  }catch(e){toast('Failed to load connection history','error')}
 }
 
 /* ══ Device Rename ══ */

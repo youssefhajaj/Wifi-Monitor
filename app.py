@@ -2059,6 +2059,88 @@ def api_diagnostics():
     })
 
 
+# ── Connection History API ──────────────────────────────────────────────────
+@app.route("/api/connection_history")
+def api_connection_history():
+    """Hourly online/offline status for each device over the past 7 days."""
+    conn = get_db()
+    since = (datetime.now() - timedelta(days=7)).isoformat()
+
+    # Get all devices
+    devices = conn.execute("SELECT mac, name, custom_name, device_type FROM devices").fetchall()
+
+    # Get bandwidth entries (each entry = device was online at that time)
+    rows = conn.execute(
+        "SELECT mac, ts FROM bandwidth WHERE ts>=? ORDER BY ts",
+        (since,),
+    ).fetchall()
+
+    # Also get connection events
+    events = conn.execute(
+        "SELECT mac, ts, event_type FROM connection_events WHERE ts>=? ORDER BY ts",
+        (since,),
+    ).fetchall()
+
+    conn.close()
+
+    # Build hourly presence map per device
+    # Key: mac -> {date_hour: True/False}
+    presence = defaultdict(set)
+    for r in rows:
+        hour_key = r["ts"][:13]  # "2026-12-27T14"
+        presence[r["mac"]].add(hour_key)
+
+    # Generate all hour slots for past 7 days
+    now = datetime.now()
+    all_hours = []
+    for h in range(7 * 24):
+        t = now - timedelta(hours=h)
+        all_hours.append(t.strftime("%Y-%m-%dT%H"))
+    all_hours.reverse()
+
+    result = []
+    for d in devices:
+        mac = d["mac"]
+        name = d["custom_name"] if d["custom_name"] else d["name"]
+        device_hours = presence.get(mac, set())
+
+        # Build timeline: 1=online, 0=offline for each hour
+        timeline = []
+        online_hours = 0
+        for h in all_hours:
+            is_on = 1 if h in device_hours else 0
+            timeline.append(is_on)
+            online_hours += is_on
+
+        # Daily breakdown
+        daily = defaultdict(int)
+        for h in all_hours:
+            day = h[:10]
+            if h in device_hours:
+                daily[day] += 1
+
+        result.append({
+            "mac": mac,
+            "name": name,
+            "device_type": d["device_type"],
+            "timeline": timeline,
+            "hours_labels": [h[5:13] for h in all_hours],  # "12-27T14"
+            "online_hours": online_hours,
+            "total_hours": len(all_hours),
+            "online_pct": round(online_hours / max(1, len(all_hours)) * 100, 1),
+            "daily": dict(daily),
+        })
+
+    # Connection events for timeline
+    event_list = [{"mac": e["mac"], "ts": e["ts"], "type": e["event_type"]} for e in events[-100:]]
+
+    return jsonify({
+        "devices": sorted(result, key=lambda x: -x["online_hours"]),
+        "hours_labels": [h[5:13] for h in all_hours],
+        "events": event_list,
+    })
+
+
 # ── Device Naming API ───────────────────────────────────────────────────────
 @app.route("/api/device/rename", methods=["POST"])
 def api_device_rename():
