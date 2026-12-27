@@ -294,10 +294,52 @@ button:hover{filter:brightness(1.2)}
   <div class="panel">
     <div class="ph">Scheduled Blocking (Bedtime)</div>
     <div style="padding:10px 12px;border-bottom:1px solid var(--border)">
+      <div style="margin-bottom:5px">
+        <select id="sched-app" onchange="schedAppChanged()" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:7px 8px;border-radius:6px;font-family:var(--mono);font-size:.75rem">
+          <option value="" disabled selected>-- Select an app to block --</option>
+          <optgroup label="Social Media">
+            <option value="tiktok" data-dns="tiktok, tiktokcdn, bytedance">TikTok</option>
+            <option value="instagram" data-dns="instagram, cdninstagram">Instagram</option>
+            <option value="facebook" data-dns="facebook, fbcdn, fb.com">Facebook</option>
+            <option value="snapchat" data-dns="snapchat, snap.com, sc-cdn">Snapchat</option>
+            <option value="twitter" data-dns="twitter, twimg, x.com">X / Twitter</option>
+            <option value="reddit" data-dns="reddit, redd.it">Reddit</option>
+            <option value="threads.net" data-dns="threads.net">Threads</option>
+          </optgroup>
+          <optgroup label="Messaging">
+            <option value="whatsapp" data-dns="whatsapp, z-m-gateway">WhatsApp</option>
+            <option value="telegram" data-dns="telegram, t.me">Telegram</option>
+            <option value="discord" data-dns="discord">Discord</option>
+          </optgroup>
+          <optgroup label="Streaming">
+            <option value="youtube" data-dns="youtube, googlevideo, ytimg">YouTube</option>
+            <option value="netflix" data-dns="netflix, nflxvideo">Netflix</option>
+            <option value="twitch" data-dns="twitch">Twitch</option>
+            <option value="spotify" data-dns="spotify, scdn.co">Spotify</option>
+            <option value="deezer" data-dns="deezer">Deezer</option>
+          </optgroup>
+          <optgroup label="Gaming">
+            <option value="steampowered" data-dns="steampowered, steamcontent">Steam</option>
+            <option value="roblox" data-dns="roblox">Roblox</option>
+            <option value="epicgames" data-dns="epicgames">Epic Games</option>
+          </optgroup>
+          <optgroup label="Other">
+            <option value="amazon" data-dns="amazon">Amazon</option>
+            <option value="chatgpt" data-dns="openai, chatgpt">ChatGPT</option>
+            <option value="__custom__">Custom (type domain)...</option>
+          </optgroup>
+        </select>
+      </div>
+      <div id="sched-custom-wrap" style="display:none;margin-bottom:5px">
+        <input id="sched-custom" type="text" placeholder="Type domain pattern (e.g. example.com)" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:7px 8px;border-radius:6px;font-family:var(--mono);font-size:.75rem">
+      </div>
+      <div id="sched-dns-info" style="font-size:.55rem;color:var(--text-d);margin-bottom:5px;font-family:var(--mono);display:none">
+        DNS: <span id="sched-dns-text"></span>
+      </div>
       <div style="display:flex;gap:5px;margin-bottom:5px">
-        <input id="sched-pattern" type="text" placeholder="App (e.g. tiktok)" style="flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:7px 8px;border-radius:6px;font-family:var(--mono);font-size:.75rem">
-        <input id="sched-start" type="time" value="22:00" style="width:80px;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:7px 6px;border-radius:6px;font-family:var(--mono);font-size:.7rem">
-        <input id="sched-end" type="time" value="08:00" style="width:80px;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:7px 6px;border-radius:6px;font-family:var(--mono);font-size:.7rem">
+        <input id="sched-start" type="time" value="22:00" style="flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:7px 6px;border-radius:6px;font-family:var(--mono);font-size:.7rem">
+        <span style="color:var(--text-d);font-size:.7rem;align-self:center">to</span>
+        <input id="sched-end" type="time" value="08:00" style="flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:7px 6px;border-radius:6px;font-family:var(--mono);font-size:.7rem">
       </div>
       <div style="display:flex;gap:3px;margin-bottom:5px;flex-wrap:wrap" id="sched-days">
         <label style="font-size:.55rem;color:var(--text-d);display:flex;align-items:center;gap:1px"><input type="checkbox" value="0" checked style="width:11px;height:11px">Mon</label>
@@ -309,13 +351,6 @@ button:hover{filter:brightness(1.2)}
         <label style="font-size:.55rem;color:var(--text-d);display:flex;align-items:center;gap:1px"><input type="checkbox" value="6" checked style="width:11px;height:11px">Sun</label>
       </div>
       <button onclick="addSchedule()" style="width:100%;background:var(--purple);border:none;color:#fff;padding:7px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.75rem">ADD SCHEDULE</button>
-      <div style="margin-top:4px;font-size:.5rem;color:var(--text-d)">Quick:
-        <span onclick="quickSchedule('tiktok','TikTok')" style="color:var(--cyan);cursor:pointer;margin:0 2px">TikTok</span>
-        <span onclick="quickSchedule('instagram','Instagram')" style="color:var(--pink);cursor:pointer;margin:0 2px">Instagram</span>
-        <span onclick="quickSchedule('youtube','YouTube')" style="color:var(--red);cursor:pointer;margin:0 2px">YouTube</span>
-        <span onclick="quickSchedule('snapchat','Snapchat')" style="color:var(--yellow);cursor:pointer;margin:0 2px">Snapchat</span>
-        <span onclick="quickSchedule('gaming','Games')" style="color:var(--green);cursor:pointer;margin:0 2px">Games</span>
-      </div>
     </div>
     <div class="pb" id="schedule-list"></div>
   </div>
@@ -1065,26 +1100,45 @@ async function deleteBlock(id){await fetch('/api/blocklist/'+id,{method:'DELETE'
 
 /* ══ Schedules ══ */
 const DAY_NAMES=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+function schedAppChanged(){
+  const sel=document.getElementById('sched-app');
+  const opt=sel.options[sel.selectedIndex];
+  const isCustom=sel.value==='__custom__';
+  document.getElementById('sched-custom-wrap').style.display=isCustom?'block':'none';
+  const dnsInfo=document.getElementById('sched-dns-info');
+  if(!isCustom&&opt.dataset.dns){
+    dnsInfo.style.display='block';
+    document.getElementById('sched-dns-text').textContent=opt.dataset.dns;
+  }else{dnsInfo.style.display='none'}
+}
+
 async function addSchedule(){
-  const pattern=document.getElementById('sched-pattern').value.trim();
+  const sel=document.getElementById('sched-app');
+  let pattern,serviceName;
+  if(sel.value==='__custom__'){
+    pattern=document.getElementById('sched-custom').value.trim().toLowerCase();
+    serviceName=pattern;
+    if(!pattern){toast('Type a domain pattern','error');return}
+  }else if(!sel.value){
+    toast('Select an app from the list','error');return;
+  }else{
+    pattern=sel.value;
+    serviceName=sel.options[sel.selectedIndex].text;
+  }
   const start=document.getElementById('sched-start').value;
   const end=document.getElementById('sched-end').value;
-  if(!pattern){toast('Enter an app or domain to block','error');return}
   if(!start||!end){toast('Select start and end times','error');return}
   const checks=document.querySelectorAll('#sched-days input:checked');
   if(!checks.length){toast('Select at least one day','error');return}
   const days=Array.from(checks).map(c=>c.value).join(',');
   try{
     const res=await fetch('/api/schedules',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({domain_pattern:pattern,service_name:pattern,name:`${pattern} ${start}-${end}`,start_time:start,end_time:end,days})});
+      body:JSON.stringify({domain_pattern:pattern,service_name:serviceName,name:`${serviceName} ${start}-${end}`,start_time:start,end_time:end,days})});
     const d=await res.json();
-    if(d.ok){toast(`Schedule added: ${pattern} blocked ${start}-${end}`,'success');document.getElementById('sched-pattern').value='';loadSchedules()}
+    if(d.ok){toast(`Scheduled: ${serviceName} blocked ${start}-${end}`,'success');sel.selectedIndex=0;schedAppChanged();loadSchedules()}
     else{toast(d.error||'Failed','error')}
   }catch(e){toast('Failed: '+e.message,'error')}
-}
-function quickSchedule(pattern,name){
-  document.getElementById('sched-pattern').value=pattern;
-  toast(`"${name}" filled — set times and click ADD`,'info',2000);
 }
 async function loadSchedules(){
   const d=await(await fetch('/api/schedules')).json();
@@ -1093,10 +1147,11 @@ async function loadSchedules(){
   el.innerHTML=d.map(s=>{
     const dayList=s.days.split(',').map(d=>DAY_NAMES[parseInt(d)]||d).join(' ');
     return `<div class="app-row" style="opacity:${s.active?1:0.4}">
-      <div class="app-icon" style="background:var(--purple)">\u{23F0}</div>
+      <div class="app-icon" style="background:var(--purple)">&#x23F0;</div>
       <div class="app-info">
         <div class="app-name">${s.service_name}</div>
         <div class="app-cat">${s.start_time} — ${s.end_time} | ${dayList}</div>
+        <div style="font-size:.5rem;color:var(--text-d);font-family:var(--mono)">DNS: ${s.domain_pattern}</div>
       </div>
       <div style="display:flex;gap:4px">
         <button onclick="toggleSchedule(${s.id})" style="background:${s.active?'var(--orange)':'var(--green)'};border:none;color:${s.active?'#000':'#000'};padding:4px 8px;border-radius:4px;cursor:pointer;font-size:.6rem;font-weight:600">${s.active?'PAUSE':'ENABLE'}</button>
