@@ -1,0 +1,24 @@
+# Credentials & config (contains router password)
+config.json
+config.json.bak
+
+# Database (contains private network data)
+wifi_monitor.db
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# macOS
+.DS_Store
+
+# Temp files
+/tmp/
+*.log
+
+# LaunchDaemon (system-specific)
+com.wifimonitor.plist
+
+# Old/unused files
+dns_proxy.py

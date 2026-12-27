@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NetSight — Login</title>
+<style>
+:root{--bg:#050a0e;--card:#0d1922;--border:#1a2f3f;--text:#c8d6e5;--cyan:#00f0ff;--red:#ff3355;--orange:#ff9f1a;
+  --mono:'SF Mono','Fira Code',Consolas,monospace;--sans:-apple-system,BlinkMacSystemFont,'Inter',system-ui,sans-serif}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);display:flex;align-items:center;justify-content:center;min-height:100vh}
+body::after{content:'';position:fixed;top:0;left:0;right:0;bottom:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,240,255,0.006) 2px,rgba(0,240,255,0.006) 4px);pointer-events:none}
+.box{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:36px;width:100%;max-width:440px;position:relative;overflow:hidden}
+.box::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--cyan),transparent)}
+.logo{font-family:var(--mono);font-size:1.3rem;font-weight:700;color:var(--cyan);letter-spacing:3px;text-transform:uppercase;text-align:center;margin-bottom:6px}
+.sub{text-align:center;color:#5a7a8a;font-size:.8rem;margin-bottom:24px}
+label{display:block;font-size:.65rem;text-transform:uppercase;letter-spacing:1.5px;color:#5a7a8a;margin-bottom:4px;margin-top:12px}
+input{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);
+  padding:10px 14px;border-radius:6px;font-family:var(--mono);font-size:.85rem;outline:none}
+input:focus{border-color:var(--cyan)}
+.row{display:flex;gap:8px}
+.row input{flex:1}
+.section{font-size:.7rem;font-weight:600;color:var(--cyan);text-transform:uppercase;letter-spacing:1px;
+  margin-top:20px;margin-bottom:4px;padding-top:16px;border-top:1px solid var(--border)}
+.section:first-of-type{border-top:none;margin-top:0;padding-top:0}
+.hint{font-size:.58rem;color:#4a6a7a;margin-top:3px}
+button{width:100%;margin-top:20px;background:var(--cyan);border:none;color:#000;padding:12px;border-radius:6px;
+  font-weight:700;font-size:.9rem;cursor:pointer;font-family:var(--sans);letter-spacing:1px}
+button:hover{filter:brightness(1.1)}
+.error{background:rgba(255,51,85,.1);border:1px solid var(--red);color:var(--red);padding:10px;border-radius:6px;
+  font-size:.8rem;margin-bottom:12px;text-align:center}
+.toggle{color:var(--cyan);font-size:.7rem;text-align:center;margin-top:12px;cursor:pointer;text-decoration:underline}
+.router-fields{display:none}
+.router-fields.show{display:block}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="logo">NetSight</div>
+  <div class="sub">Network Intelligence Dashboard</div>
+
+  {% if error %}
+  <div class="error">{{ error }}</div>
+  {% endif %}
+
+  <form method="POST">
+    <div class="section">Dashboard Login</div>
+    <label>Password</label>
+    <input type="password" name="password" placeholder="Your NetSight password" autofocus required>
+
+    <div class="toggle" onclick="document.getElementById('rf').classList.toggle('show');this.textContent=this.textContent.includes('Change')?'Hide router settings':'Change WiFi / Router?'">Change WiFi / Router?</div>
+
+    <div id="rf" class="router-fields">
+      <div class="section" style="color:var(--orange)">Router Connection</div>
+      <div class="hint" style="margin-bottom:8px">Fill these in if you switched to a different WiFi network</div>
+      <label>Router IP</label>
+      <input type="text" name="router_ip" placeholder="192.168.1.1" value="{{ router_ip or '' }}">
+      <div class="row" style="margin-top:8px">
+        <div style="flex:1">
+          <label>Router Username</label>
+          <input type="text" name="router_user" placeholder="admin" value="{{ router_user or '' }}">
+        </div>
+        <div style="flex:1">
+          <label>Router Password</label>
+          <input type="password" name="router_pass" placeholder="Router admin password">
+        </div>
+      </div>
+    </div>
+
+    <button type="submit">LOGIN</button>
+  </form>
+</div>
+</body>
+</html>

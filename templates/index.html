@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NetSight // Network Intelligence</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+:root {
+  --bg-deep:#050a0e; --bg:#0a1118; --bg-card:#0d1922; --bg-card2:#111f2b;
+  --border:#1a2f3f; --text:#c8d6e5; --text-b:#e8f0f8; --text-d:#5a7a8a;
+  --cyan:#00f0ff; --green:#00ff88; --red:#ff3355; --orange:#ff9f1a;
+  --purple:#a855f7; --blue:#3b82f6; --yellow:#fbbf24; --pink:#ec4899;
+  --mono:'SF Mono','Fira Code','JetBrains Mono',Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',system-ui,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+body{background:var(--bg-deep);color:var(--text);font-family:var(--sans);overflow-x:hidden}
+body::after{content:'';position:fixed;top:0;left:0;right:0;bottom:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,240,255,0.006) 2px,rgba(0,240,255,0.006) 4px);
+  pointer-events:none;z-index:9999}
+
+/* Header */
+.hdr{background:linear-gradient(180deg,#0a1a25,var(--bg-deep));border-bottom:1px solid var(--border);
+  padding:10px 20px;display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:100;backdrop-filter:blur(20px)}
+.logo{font-family:var(--mono);font-size:1rem;font-weight:700;color:var(--cyan);letter-spacing:2px;text-transform:uppercase}
+.logo span{color:var(--text-d);font-weight:400}
+.hdr-r{display:flex;gap:16px;align-items:center;font-size:.72rem;font-family:var(--mono);color:var(--text-d)}
+.hdr-r .v{color:var(--cyan)}
+.pulse{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);
+  box-shadow:0 0 8px var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* Stats bar */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:12px 16px}
+.st{background:var(--bg-card);border:1px solid var(--border);border-radius:6px;padding:10px 12px;position:relative;overflow:hidden}
+.st::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.st.c::before{background:linear-gradient(90deg,var(--cyan),transparent)}
+.st.g::before{background:linear-gradient(90deg,var(--green),transparent)}
+.st.o::before{background:linear-gradient(90deg,var(--orange),transparent)}
+.st.r::before{background:linear-gradient(90deg,var(--red),transparent)}
+.st.p::before{background:linear-gradient(90deg,var(--purple),transparent)}
+.st.b::before{background:linear-gradient(90deg,var(--blue),transparent)}
+.st-l{font-size:.62rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-d);margin-bottom:4px}
+.st-v{font-size:1.4rem;font-weight:700;font-family:var(--mono)}
+.st-v.c{color:var(--cyan)}.st-v.g{color:var(--green)}.st-v.o{color:var(--orange)}
+.st-v.r{color:var(--red)}.st-v.p{color:var(--purple)}.st-v.b{color:var(--blue)}
+.st-s{font-size:.62rem;color:var(--text-d);margin-top:2px;font-family:var(--mono)}
+
+/* Tabs */
+.tabs{display:flex;gap:0;padding:0 16px;border-bottom:1px solid var(--border);background:var(--bg)}
+.tab{padding:10px 20px;font-size:.75rem;font-family:var(--mono);font-weight:600;color:var(--text-d);
+  cursor:pointer;border-bottom:2px solid transparent;text-transform:uppercase;letter-spacing:1px;
+  transition:all .15s}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--cyan);border-bottom-color:var(--cyan)}
+
+/* Views */
+.view{display:none;min-height:calc(100vh - 200px)}
+.view.active{display:block}
+
+/* ── OVERVIEW VIEW ─── */
+.ov-grid{display:grid;grid-template-columns:340px 1fr 300px;gap:0;min-height:calc(100vh - 200px)}
+.panel{border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.panel:last-child{border-right:none}
+.ph{padding:10px 14px;border-bottom:1px solid var(--border);font-size:.68rem;text-transform:uppercase;
+  letter-spacing:1.5px;color:var(--text-d);font-weight:600;display:flex;align-items:center;
+  justify-content:space-between;background:var(--bg);flex-shrink:0}
+.ph .cnt{color:var(--cyan);font-family:var(--mono)}
+.pb{overflow-y:auto;flex:1}
+
+/* Device item */
+.di{padding:10px 14px;border-bottom:1px solid var(--border);cursor:pointer;transition:all .15s;position:relative}
+.di:hover{background:var(--bg-card2)}
+.di.act{background:linear-gradient(90deg,rgba(0,240,255,.08),transparent);border-left:2px solid var(--cyan)}
+.di.act .dn{color:var(--cyan)}
+.dr1{display:flex;align-items:center;justify-content:space-between;margin-bottom:3px}
+.dn{font-weight:600;font-size:.85rem;color:var(--text-b)}
+.ds{font-size:.6rem;padding:2px 7px;border-radius:10px;font-family:var(--mono);font-weight:600;text-transform:uppercase}
+.ds.on{background:rgba(0,255,136,.15);color:var(--green)}.ds.off{background:rgba(255,51,85,.15);color:var(--red)}
+.dr2{display:flex;gap:6px;font-size:.68rem;color:var(--text-d);font-family:var(--mono)}
+.dr3{display:flex;justify-content:space-between;margin-top:5px;font-size:.65rem;font-family:var(--mono)}
+.dm{text-align:center}.dm .l{color:var(--text-d);font-size:.55rem;text-transform:uppercase;letter-spacing:.5px}
+.dm .v{color:var(--cyan);font-weight:600}.dm .v.up{color:var(--purple)}.dm .v.dns{color:var(--orange)}
+
+/* Active apps badges on device */
+.app-badges{display:flex;flex-wrap:wrap;gap:3px;margin-top:5px}
+.app-badge{font-size:.58rem;padding:1px 6px;border-radius:3px;font-family:var(--mono);font-weight:600}
+
+/* Center */
+.cp{display:flex;flex-direction:column;overflow:hidden}
+.sh{padding:8px 14px;font-size:.65rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-d);
+  font-weight:600;background:var(--bg);border-bottom:1px solid var(--border);display:flex;
+  justify-content:space-between;align-items:center;flex-shrink:0}
+.cw{padding:10px 14px;background:var(--bg-card);height:180px}
+
+/* DNS/Activity tables */
+.dt{width:100%;border-collapse:collapse}
+.dt th{text-align:left;padding:6px 10px;font-size:.6rem;text-transform:uppercase;letter-spacing:1px;
+  color:var(--text-d);font-weight:600;background:var(--bg);border-bottom:1px solid var(--border);
+  position:sticky;top:0;z-index:1}
+.dt td{padding:4px 10px;border-bottom:1px solid rgba(255,255,255,.03);font-size:.73rem}
+.dt tr:hover{background:rgba(0,240,255,.03)}
+.dom{font-family:var(--mono);color:var(--cyan);font-size:.7rem}
+.cnt{color:var(--orange);font-family:var(--mono);font-weight:600}
+.tm{color:var(--text-d);font-family:var(--mono);font-size:.63rem}
+
+/* App activity card */
+.app-row{display:flex;align-items:center;padding:8px 14px;border-bottom:1px solid rgba(255,255,255,.03);
+  gap:10px;transition:background .15s}
+.app-row:hover{background:rgba(0,240,255,.03)}
+.app-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+  font-size:14px;font-weight:700;color:#fff;flex-shrink:0}
+.app-info{flex:1;min-width:0}
+.app-name{font-weight:600;font-size:.82rem;color:var(--text-b)}
+.app-cat{font-size:.6rem;color:var(--text-d);font-family:var(--mono);text-transform:uppercase;letter-spacing:.5px}
+.app-domains{font-size:.6rem;color:var(--text-d);font-family:var(--mono);margin-top:1px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app-stats{text-align:right;font-family:var(--mono)}
+.app-queries{font-size:.85rem;font-weight:700;color:var(--cyan)}
+.app-devices{font-size:.6rem;color:var(--text-d)}
+
+/* Category bar */
+.cat-bar{display:flex;height:6px;border-radius:3px;overflow:hidden;margin:8px 14px}
+.cat-seg{transition:width .5s ease}
+
+/* Right panel feed */
+.fi{padding:6px 12px;border-bottom:1px solid rgba(255,255,255,.03);font-size:.7rem;font-family:var(--mono)}
+.fi:hover{background:rgba(0,240,255,.03)}
+.fi-top{display:flex;justify-content:space-between;align-items:center}
+.fi-dev{color:var(--green);font-weight:600;font-size:.65rem}
+.fi-tm{color:var(--text-d);font-size:.58rem}
+.fi-app{font-weight:600;margin-right:4px}
+.fi-dom{color:var(--cyan);word-break:break-all;font-size:.65rem}
+.ai{padding:6px 12px;border-bottom:1px solid rgba(255,255,255,.03);font-size:.7rem;display:flex;gap:6px;align-items:flex-start}
+.ai-dot{width:5px;height:5px;border-radius:50%;margin-top:5px;flex-shrink:0}
+.ai-dot.info{background:var(--cyan)}.ai-dot.warn{background:var(--orange)}.ai-dot.crit{background:var(--red);box-shadow:0 0 6px var(--red)}
+.ai-msg{flex:1;font-size:.68rem}.ai-tm{color:var(--text-d);font-size:.58rem;font-family:var(--mono);white-space:nowrap}
+
+/* ── ACTIVITY VIEW ─── */
+.act-grid{display:grid;grid-template-columns:1fr 1fr;gap:0;min-height:calc(100vh - 200px)}
+.act-panel{border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.act-panel:last-child{border-right:none}
+
+/* Cat breakdown chart */
+.cat-chart{padding:14px;background:var(--bg-card);height:220px}
+
+/* Ping chart */
+.ping-cw{height:100px;padding:6px 14px;background:var(--bg-card)}
+
+input:focus,button:focus{outline:1px solid var(--cyan);outline-offset:1px}
+button:hover{filter:brightness(1.2)}
+/* Modal */
+.modal-bg{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);
+  z-index:9000;display:none;align-items:center;justify-content:center}
+.modal-bg.show{display:flex}
+.modal{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:24px;width:100%;max-width:380px;
+  position:relative;overflow:hidden}
+.modal::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--red),transparent)}
+.modal h3{font-size:.95rem;margin-bottom:8px;color:var(--text-b)}
+.modal p{font-size:.8rem;color:var(--text-d);margin-bottom:18px}
+.modal-btns{display:flex;gap:8px;justify-content:flex-end}
+.modal-btns button{padding:8px 18px;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:.8rem}
+.btn-cancel{background:var(--border);color:var(--text)}
+.btn-danger{background:var(--red);color:#fff}
+.btn-warn{background:var(--orange);color:#000}
+
+@media(max-width:1200px){.ov-grid{grid-template-columns:280px 1fr 250px}}
+@media(max-width:900px){.ov-grid,.act-grid{grid-template-columns:1fr}
+  .panel,.act-panel{border-right:none;border-bottom:1px solid var(--border);max-height:400px}}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="hdr">
+  <div class="logo">NetSight <span>// network intelligence</span></div>
+  <div class="hdr-r">
+    <span><span class="pulse"></span> LIVE</span>
+    <span>SSID: <span class="v" id="h-ssid">—</span></span>
+    <span>CH: <span class="v" id="h-ch">—</span></span>
+    <span>DSL: <span class="v" id="h-dsl">—</span></span>
+    <span id="h-clock" style="color:var(--cyan)"></span>
+    <a href="/logout" style="color:var(--red);text-decoration:none;font-size:.7rem;padding:4px 10px;border:1px solid var(--red);border-radius:4px" onclick="return confirm('Logout?')">LOGOUT</a>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="stats">
+  <div class="st c"><div class="st-l">Devices</div><div class="st-v c" id="s-dev">0</div><div class="st-s" id="s-dev2">/ 0 known</div></div>
+  <div class="st g"><div class="st-l">Latency</div><div class="st-v g" id="s-lat">—</div><div class="st-s" id="s-jit">jitter: —</div></div>
+  <div class="st o"><div class="st-l">DNS Today</div><div class="st-v o" id="s-dns">0</div><div class="st-s" id="s-dnr">0 req/s</div></div>
+  <div class="st p"><div class="st-l">Pkt Loss</div><div class="st-v p" id="s-loss">0%</div><div class="st-s">to 8.8.8.8</div></div>
+  <div class="st b"><div class="st-l">Download</div><div class="st-v b" id="s-down">—</div><div class="st-s" id="s-up">Up: —</div></div>
+  <div class="st r"><div class="st-l">Active Apps</div><div class="st-v r" id="s-apps">0</div><div class="st-s">across network</div></div>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('overview')">Overview</div>
+  <div class="tab" onclick="switchTab('activity')">App Activity</div>
+  <div class="tab" onclick="switchTab('dns')">DNS Intelligence</div>
+  <div class="tab" onclick="switchTab('control')">Control Panel</div>
+  <div class="tab" onclick="switchTab('reports')">Reports</div>
+  <div class="tab" onclick="switchTab('router')">Router</div>
+</div>
+
+<!-- ═══ OVERVIEW VIEW ═══ -->
+<div class="view active" id="v-overview">
+<div class="ov-grid">
+  <div class="panel">
+    <div class="ph">Clients <span class="cnt" id="d-cnt">0</span></div>
+    <div class="pb" id="d-list"></div>
+  </div>
+  <div class="cp">
+    <div><div class="sh">Bandwidth — <span id="bw-name">all devices</span><span style="font-family:var(--mono);color:var(--cyan)" id="bw-rate"></span></div>
+      <div class="cw"><canvas id="bwChart"></canvas></div></div>
+    <div><div class="sh">Latency Monitor</div>
+      <div class="ping-cw"><canvas id="pingChart"></canvas></div></div>
+    <div style="flex:1;overflow-y:auto">
+      <div class="sh">Device Activity — <span id="act-name">select a device</span></div>
+      <div id="device-activity"></div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="ph">Live Feed</div>
+    <div class="pb" id="dns-feed" style="flex:1;max-height:50vh"></div>
+    <div class="ph">Events</div>
+    <div class="pb" id="alerts-feed" style="flex:1"></div>
+  </div>
+</div>
+</div>
+
+<!-- ═══ ACTIVITY VIEW ═══ -->
+<div class="view" id="v-activity">
+<div class="act-grid">
+  <div class="act-panel">
+    <div class="ph">Active Right Now <span class="cnt" id="act-cnt">0</span></div>
+    <div class="sh" style="padding:4px 14px">
+      <span style="font-size:.6rem;color:var(--text-d)">TRAFFIC DISTRIBUTION</span>
+    </div>
+    <div class="cat-bar" id="cat-bar"></div>
+    <div class="pb" id="active-apps"></div>
+  </div>
+  <div class="act-panel">
+    <div class="ph">Category Breakdown Today</div>
+    <div class="cat-chart"><canvas id="catChart"></canvas></div>
+    <div class="ph">All Apps Today <span class="cnt" id="today-cnt">0</span></div>
+    <div class="pb" id="today-apps"></div>
+  </div>
+</div>
+</div>
+
+<!-- ═══ CONTROL PANEL VIEW ═══ -->
+<div class="view" id="v-control">
+<div class="act-grid">
+  <div class="act-panel">
+    <div class="ph">Block Apps / Websites</div>
+    <div style="padding:12px 14px;border-bottom:1px solid var(--border)">
+      <div style="display:flex;gap:6px">
+        <input id="block-input" type="text" placeholder="Domain or app name (e.g. tiktok, instagram.com)" style="flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-family:var(--mono);font-size:.8rem">
+        <input id="block-target" type="text" placeholder="Device IP (empty=all)" style="width:130px;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-family:var(--mono);font-size:.75rem">
+        <button onclick="addBlock()" style="background:var(--red);border:none;color:#fff;padding:8px 16px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.8rem">BLOCK</button>
+      </div>
+      <div style="margin-top:6px;font-size:.6rem;color:var(--text-d)">Quick block:
+        <span onclick="quickBlock('tiktok','TikTok')" style="color:var(--cyan);cursor:pointer;margin:0 4px">TikTok</span>
+        <span onclick="quickBlock('instagram','Instagram')" style="color:var(--pink);cursor:pointer;margin:0 4px">Instagram</span>
+        <span onclick="quickBlock('facebook','Facebook')" style="color:#1877F2;cursor:pointer;margin:0 4px">Facebook</span>
+        <span onclick="quickBlock('youtube','YouTube')" style="color:var(--red);cursor:pointer;margin:0 4px">YouTube</span>
+        <span onclick="quickBlock('snapchat','Snapchat')" style="color:var(--yellow);cursor:pointer;margin:0 4px">Snapchat</span>
+        <span onclick="quickBlock('netflix','Netflix')" style="color:var(--red);cursor:pointer;margin:0 4px">Netflix</span>
+        <span onclick="quickBlock('discord','Discord')" style="color:var(--purple);cursor:pointer;margin:0 4px">Discord</span>
+      </div>
+    </div>
+    <div class="pb" id="blocklist"></div>
+  </div>
+  <div class="act-panel">
+    <div class="ph">Screen Time — <span id="st-device">select a device from Overview</span></div>
+    <div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap" id="st-device-btns"></div>
+    <div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:14px">
+      <div style="font-size:2rem;font-weight:700;font-family:var(--mono);color:var(--cyan)" id="st-total">0h 0m</div>
+      <div style="font-size:.7rem;color:var(--text-d)">total estimated<br>screen time today</div>
+    </div>
+    <div class="pb" id="screentime-list"></div>
+  </div>
+</div>
+</div>
+
+<!-- ═══ REPORTS VIEW ═══ -->
+<div class="view" id="v-reports">
+<div class="act-grid">
+  <div class="act-panel">
+    <div class="ph">Daily Usage — Last 7 Days</div>
+    <div style="padding:12px 14px;height:220px"><canvas id="weeklyChart"></canvas></div>
+    <div class="pb" id="daily-reports"></div>
+  </div>
+  <div class="act-panel">
+    <div class="ph">Hourly Activity Today — <span id="hr-device">select a device</span></div>
+    <div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap" id="hr-device-btns"></div>
+    <div style="padding:12px 14px;height:200px"><canvas id="hourlyChart"></canvas></div>
+    <div class="pb" id="hourly-detail"></div>
+  </div>
+</div>
+</div>
+
+<!-- ═══ ROUTER VIEW ═══ -->
+<div class="view" id="v-router">
+<div class="act-grid">
+  <div class="act-panel">
+    <div class="ph">WiFi Settings</div>
+    <div class="pb">
+      <div style="padding:14px">
+        <!-- SSID -->
+        <div style="margin-bottom:14px">
+          <div class="st-l" style="margin-bottom:4px">Network Name (SSID)</div>
+          <div style="display:flex;gap:6px">
+            <input id="r-ssid" type="text" placeholder="jupiter" style="flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-family:var(--mono);font-size:.85rem">
+            <button onclick="routerAction('ssid',{ssid:document.getElementById('r-ssid').value})" style="background:var(--cyan);border:none;color:#000;padding:8px 14px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.75rem">CHANGE</button>
+          </div>
+        </div>
+        <!-- Password -->
+        <div style="margin-bottom:14px">
+          <div class="st-l" style="margin-bottom:4px">WiFi Password</div>
+          <div style="display:flex;gap:6px">
+            <input id="r-pass" type="text" placeholder="New password (min 8 chars)" style="flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-family:var(--mono);font-size:.85rem">
+            <button onclick="if(confirm('Change WiFi password? All devices will disconnect!')){routerAction('password',{password:document.getElementById('r-pass').value})}" style="background:var(--orange);border:none;color:#000;padding:8px 14px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.75rem">CHANGE</button>
+          </div>
+        </div>
+        <!-- Channel -->
+        <div style="margin-bottom:14px">
+          <div class="st-l" style="margin-bottom:4px">WiFi Channel</div>
+          <div style="display:flex;gap:6px">
+            <select id="r-chan" style="flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-family:var(--mono)">
+              <option value="0">Auto</option>
+              <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+              <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+              <option value="7">7</option><option value="8">8</option><option value="9">9</option>
+              <option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option>
+            </select>
+            <button onclick="routerAction('channel',{channel:document.getElementById('r-chan').value})" style="background:var(--cyan);border:none;color:#000;padding:8px 14px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.75rem">SET</button>
+          </div>
+        </div>
+        <!-- Hidden SSID -->
+        <div style="margin-bottom:14px">
+          <div class="st-l" style="margin-bottom:4px">Hide Network</div>
+          <div style="display:flex;gap:8px">
+            <button onclick="routerAction('hidden',{hidden:true})" style="background:var(--purple);border:none;color:#fff;padding:8px 16px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.75rem">HIDE SSID</button>
+            <button onclick="routerAction('hidden',{hidden:false})" style="background:var(--border);border:none;color:var(--text);padding:8px 16px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.75rem">SHOW SSID</button>
+          </div>
+        </div>
+      </div>
+      <!-- Danger zone -->
+      <div style="padding:14px;border-top:1px solid var(--border)">
+        <div class="st-l" style="margin-bottom:8px;color:var(--red)">POWER CONTROLS</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button onclick="if(confirm('Reboot router? All devices will disconnect for ~60 seconds.')){routerAction('reboot',{})}" style="background:var(--red);border:none;color:#fff;padding:10px 20px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.8rem">REBOOT ROUTER</button>
+          <button onclick="if(confirm('Turn OFF WiFi? All wireless devices will disconnect!')){routerAction('wifi',{enabled:false})}" style="background:#550000;border:1px solid var(--red);color:var(--red);padding:10px 20px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.8rem">DISABLE WIFI</button>
+          <button onclick="routerAction('wifi',{enabled:true})" style="background:#005500;border:1px solid var(--green);color:var(--green);padding:10px 20px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.8rem">ENABLE WIFI</button>
+        </div>
+      </div>
+      <!-- Status -->
+      <div id="router-msg" style="padding:10px 14px;font-family:var(--mono);font-size:.75rem;color:var(--green);display:none"></div>
+    </div>
+  </div>
+  <div class="act-panel">
+    <div class="ph">Device Management</div>
+    <div class="pb">
+      <div style="padding:10px 14px;border-bottom:1px solid var(--border);font-size:.7rem;color:var(--text-d)">
+        Click <span style="color:var(--red)">KICK</span> to block a device from WiFi. Click <span style="color:var(--green)">ALLOW ALL</span> to remove all blocks.
+      </div>
+      <div style="padding:8px 14px">
+        <button onclick="routerAction('unkick',{})" style="background:var(--green);border:none;color:#000;padding:6px 14px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.7rem;margin-bottom:8px">ALLOW ALL DEVICES</button>
+      </div>
+      <div id="kick-list"></div>
+    </div>
+    <div class="ph">Router Info</div>
+    <div class="pb" id="router-info" style="padding:14px"></div>
+    <div class="ph" style="color:var(--orange)">Dashboard Settings</div>
+    <div style="padding:14px">
+      <div class="st-l" style="margin-bottom:4px">Change Dashboard Password</div>
+      <div style="display:flex;gap:6px">
+        <input id="new-dash-pass" type="password" placeholder="New dashboard password" style="flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-family:var(--mono);font-size:.8rem">
+        <button onclick="changeDashPass()" style="background:var(--orange);border:none;color:#000;padding:8px 14px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.75rem">CHANGE</button>
+      </div>
+      <div style="margin-top:12px">
+        <div class="st-l" style="margin-bottom:4px">Change Router Credentials</div>
+        <div style="display:flex;gap:6px;margin-bottom:6px">
+          <input id="new-router-ip" type="text" placeholder="Router IP" style="width:140px;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-family:var(--mono);font-size:.8rem">
+          <input id="new-router-user" type="text" placeholder="Username" style="width:100px;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-family:var(--mono);font-size:.8rem">
+          <input id="new-router-pass" type="password" placeholder="Router password" style="flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-family:var(--mono);font-size:.8rem">
+        </div>
+        <button onclick="changeRouterCreds()" style="background:var(--border);border:1px solid var(--cyan);color:var(--cyan);padding:6px 14px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.7rem">UPDATE ROUTER CREDENTIALS</button>
+      </div>
+      <div id="settings-msg" style="margin-top:8px;font-family:var(--mono);font-size:.7rem;display:none"></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ═══ DNS VIEW ═══ -->
+<div class="view" id="v-dns">
+<div class="act-grid">
+  <div class="act-panel">
+    <div class="ph">Top Domains Today <span class="cnt" id="top-cnt">0</span></div>
+    <div class="pb">
+      <table class="dt"><thead><tr><th>Domain</th><th>Service</th><th>Hits</th><th>Clients</th></tr></thead>
+      <tbody id="top-tbody"></tbody></table>
+    </div>
+  </div>
+  <div class="act-panel">
+    <div class="ph">Recent DNS Queries</div>
+    <div class="pb">
+      <table class="dt"><thead><tr><th>Time</th><th>Device</th><th>Service</th><th>Domain</th></tr></thead>
+      <tbody id="recent-tbody"></tbody></table>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+/* State */
+let selMac=null, devMap={}, bwChart=null, pingChart=null, catChart=null;
+const SVC_ICONS={
+  instagram:'\u{1F4F7}',facebook:'\u{1F44D}',tiktok:'\u{1F3B5}',twitter:'\u{1F426}',
+  snapchat:'\u{1F47B}',youtube:'\u{1F4FA}',netflix:'\u{1F3AC}',whatsapp:'\u{1F4AC}',
+  telegram:'\u{2708}',spotify:'\u{1F3B6}',google:'\u{1F50D}',gmail:'\u{2709}',
+  chatgpt:'\u{1F916}',claude:'\u{1F9E0}',discord:'\u{1F3AE}',steam:'\u{1F3AE}',
+  amazon:'\u{1F4E6}',apple:'\u{1F34E}',microsoft:'\u{1F5A5}',twitch:'\u{1F4F9}',
+  reddit:'\u{1F4E2}',linkedin:'\u{1F4BC}',pinterest:'\u{1F4CC}',deezer:'\u{1F3B5}',
+  tracking:'\u{1F441}',ads:'\u{1F4E3}',cdn:'\u{2601}',other:'\u{1F310}',
+  signal:'\u{1F510}',viber:'\u{1F4DE}',roblox:'\u{1F3AE}',threads:'\u{1F9F5}',
+  soundcloud:'\u{2601}',shahid:'\u{1F3AC}',jumia:'\u{1F6D2}',aliexpress:'\u{1F6D2}'
+};
+const CAT_COLORS={
+  'Social Media':'#E1306C','Messaging':'#25D366','Streaming':'#FF0000','Music':'#1DB954',
+  'Gaming':'#9146FF','Google':'#4285F4','Microsoft':'#00A4EF','Apple':'#A2AAAD',
+  'Shopping':'#FF9900','AI':'#D4A27F','Ads/Tracking':'#666','Infrastructure':'#444','Other':'#333'
+};
+const DEV_ICONS={phone:'\u{1F4F1}',computer:'\u{1F4BB}',tv:'\u{1F4FA}',tablet:'\u{1F4F1}',unknown:'\u{1F310}'};
+
+function fmt(n){if(n>=1e6)return(n/1e6).toFixed(1)+'M';if(n>=1e3)return(n/1e3).toFixed(1)+'K';return String(n)}
+function esc(s){return String(s).replace(/'/g,"\\'").replace(/"/g,'&quot;')}
+function ago(iso){if(!iso)return'—';const s=(Date.now()-new Date(iso).getTime())/1e3;
+  if(s<60)return'now';if(s<3600)return Math.floor(s/60)+'m';if(s<86400)return Math.floor(s/3600)+'h';return Math.floor(s/86400)+'d'}
+function st(iso){return iso?iso.substring(11,19):''}
+function gi(icon){return SVC_ICONS[icon]||SVC_ICONS.other}
+
+Chart.defaults.color='#5a7a8a';Chart.defaults.borderColor='rgba(255,255,255,.05)';
+Chart.defaults.font.family="'SF Mono',monospace";Chart.defaults.font.size=10;
+
+/* Tabs — handled by switchTab below */
+
+/* ══ Main refresh ══ */
+async function refresh(){
+  try{
+    const d=await(await fetch('/api/overview')).json();
+    updHeader(d.router);updStats(d);updDevList(d.devices);updAlerts(d.alerts,d.events);updPing(d.ping_history);
+    if(selMac){loadDevBw(selMac);loadDevActivity(selMac);}else loadAllBw();
+    loadFeed();
+  }catch(e){console.error('Refresh:',e)}
+}
+
+function updHeader(r){
+  document.getElementById('h-ssid').textContent=r.ssid||'—';
+  document.getElementById('h-ch').textContent=r.channel||'—';
+  document.getElementById('h-dsl').textContent=r.dsl_down||'—';
+}
+function updStats(d){
+  const n=d.network;
+  document.getElementById('s-dev').textContent=n.online_devices;
+  document.getElementById('s-dev2').textContent='/ '+n.total_devices+' known';
+  document.getElementById('s-lat').textContent=n.latency_ms>=0?n.latency_ms.toFixed(1)+'ms':'DOWN';
+  document.getElementById('s-jit').textContent='jitter: '+(n.jitter_ms||0).toFixed(1)+'ms';
+  document.getElementById('s-dns').textContent=fmt(n.total_dns_today);
+  document.getElementById('s-dnr').textContent=n.dns_rate+' req/s';
+  document.getElementById('s-loss').textContent=n.packet_loss+'%';
+  document.getElementById('s-down').textContent=d.router.dsl_down||'—';
+  document.getElementById('s-up').textContent='Up: '+(d.router.dsl_up||'—');
+  document.getElementById('d-cnt').textContent=n.online_devices;
+}
+
+/* ══ Device list ══ */
+function updDevList(devices){
+  const c=document.getElementById('d-list'), sc=c.scrollTop;
+  devMap={};let h='';
+  devices.forEach(d=>{
+    devMap[d.mac]=d;
+    const ico=DEV_ICONS[d.device_type]||DEV_ICONS.unknown;
+    h+=`<div class="di ${d.mac===selMac?'act':''}" onclick="selDev(&quot;${d.mac}&quot;)">
+      <div class="dr1"><span class="dn">${ico} ${d.name}</span><span class="ds ${d.online?'on':'off'}">${d.online?'online':'offline'}</span></div>
+      <div class="dr2"><span>${d.ip}</span><span style="font-size:.6rem">${d.mac}</span></div>
+      <div class="dr3">
+        <div class="dm"><div class="l">Speed</div><div class="v">${d.tx_rate}M</div></div>
+        <div class="dm"><div class="l">Down</div><div class="v">${fmt(d.tx_delta)}</div></div>
+        <div class="dm"><div class="l">Up</div><div class="v up">${fmt(d.rx_delta)}</div></div>
+        <div class="dm"><div class="l">DNS</div><div class="v dns">${fmt(d.dns_queries_today)}</div></div>
+      </div>
+      ${d.top_domain?`<div style="margin-top:3px;font-size:.6rem;font-family:var(--mono);color:var(--text-d)">Top: <span style="color:var(--cyan)">${d.top_domain}</span></div>`:''}
+    </div>`;
+  });
+  c.innerHTML=h;c.scrollTop=sc;
+}
+
+function selDev(mac){
+  selMac=(selMac===mac)?null:mac;
+  document.querySelectorAll('.di').forEach(e=>e.classList.remove('act'));
+  if(selMac){
+    const info=devMap[mac];
+    document.getElementById('bw-name').textContent=info?info.name:mac;
+    document.getElementById('act-name').textContent=info?info.name:mac;
+    // highlight
+    const items=document.querySelectorAll('.di');
+    const macs=Object.keys(devMap);
+    const idx=macs.indexOf(mac);
+    if(items[idx])items[idx].classList.add('act');
+    loadDevBw(mac);loadDevActivity(mac);
+  }else{
+    document.getElementById('bw-name').textContent='all devices';
+    document.getElementById('act-name').textContent='select a device';
+    document.getElementById('device-activity').innerHTML='<div style="padding:40px;text-align:center;color:var(--text-d)">Click a device to see what apps they\'re using</div>';
+    loadAllBw();
+  }
+}
+
+/* ══ Device activity (apps) ══ */
+async function loadDevActivity(mac){
+  const info=devMap[mac];if(!info)return;
+  const d=await(await fetch('/api/activity/'+info.ip)).json();
+  const el=document.getElementById('device-activity');
+  let h='';
+
+  // Active now section
+  if(d.active_now.length>0){
+    h+='<div class="sh" style="background:rgba(0,255,136,.05);border-left:3px solid var(--green)"><span>ACTIVE NOW</span></div>';
+    d.active_now.forEach(a=>{
+      h+=appRow(a,true);
+    });
+  }
+
+  // Category bar
+  if(Object.keys(d.categories).length>0){
+    const total=Object.values(d.categories).reduce((s,c)=>s+c.queries,0);
+    h+='<div style="display:flex;height:5px;margin:0;overflow:hidden">';
+    for(const[cat,info]of Object.entries(d.categories)){
+      const pct=(info.queries/total*100);
+      h+=`<div style="width:${pct}%;background:${CAT_COLORS[cat]||'#333'}" title="${cat}: ${info.queries}"></div>`;
+    }
+    h+='</div>';
+  }
+
+  // Today section
+  if(d.today.length>0){
+    h+='<div class="sh"><span>TODAY\'S USAGE</span><span style="font-family:var(--mono);color:var(--orange)">'+d.today.length+' services</span></div>';
+    d.today.forEach(a=>{h+=appRow(a,false)});
+  }
+
+  if(!h)h='<div style="padding:40px;text-align:center;color:var(--text-d)">No DNS data yet for this device.<br><small>Toggle WiFi on the device to start capturing.</small></div>';
+  el.innerHTML=h;
+}
+
+function appRow(a,active){
+  const icon=gi(a.icon);
+  const color=a.color||'#5a7a8a';
+  const doms=a.domains?a.domains.slice(0,3).join(', '):'';
+  return `<div class="app-row">
+    <div class="app-icon" style="background:${color}">${icon}</div>
+    <div class="app-info">
+      <div class="app-name">${a.name}${active?' <span style="color:var(--green);font-size:.6rem">● LIVE</span>':''}</div>
+      <div class="app-cat">${a.category}</div>
+      <div class="app-domains">${doms}</div>
+    </div>
+    <div class="app-stats">
+      <div class="app-queries">${fmt(a.queries)}</div>
+      <div class="app-devices">queries</div>
+    </div>
+  </div>`;
+}
+
+/* ══ Global activity view ══ */
+async function loadGlobalActivity(){
+  const d=await(await fetch('/api/network_activity')).json();
+  document.getElementById('s-apps').textContent=d.active_apps.length;
+  document.getElementById('act-cnt').textContent=d.active_apps.length;
+
+  // Active apps
+  const el=document.getElementById('active-apps');
+  if(d.active_apps.length===0){
+    el.innerHTML='<div style="padding:40px;text-align:center;color:var(--text-d)">No active apps detected<br><small>Waiting for DNS traffic...</small></div>';
+  }else{
+    el.innerHTML=d.active_apps.map(a=>`<div class="app-row">
+      <div class="app-icon" style="background:${a.color||'#5a7a8a'}">${gi(a.icon)}</div>
+      <div class="app-info">
+        <div class="app-name">${a.name}</div>
+        <div class="app-cat">${a.category}</div>
+        <div class="app-domains">${(a.devices||[]).join(', ')}</div>
+      </div>
+      <div class="app-stats">
+        <div class="app-queries">${fmt(a.queries)}</div>
+        <div class="app-devices">${(a.devices||[]).length} device${(a.devices||[]).length>1?'s':''}</div>
+      </div>
+    </div>`).join('');
+  }
+
+  // Category bar
+  const catBar=document.getElementById('cat-bar');
+  const total=Object.values(d.categories).reduce((s,v)=>s+v,0)||1;
+  catBar.innerHTML='';
+  for(const[cat,cnt]of Object.entries(d.categories)){
+    const seg=document.createElement('div');seg.className='cat-seg';
+    seg.style.width=(cnt/total*100)+'%';seg.style.background=CAT_COLORS[cat]||'#333';
+    seg.title=cat+': '+cnt;catBar.appendChild(seg);
+  }
+
+  // Category chart
+  if(catChart)catChart.destroy();
+  const cats=Object.entries(d.categories).sort((a,b)=>b[1]-a[1]);
+  catChart=new Chart(document.getElementById('catChart'),{
+    type:'doughnut',
+    data:{labels:cats.map(c=>c[0]),datasets:[{data:cats.map(c=>c[1]),
+      backgroundColor:cats.map(c=>CAT_COLORS[c[0]]||'#333'),borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'right',labels:{boxWidth:10,usePointStyle:true,pointStyle:'circle',font:{size:10}}}}}
+  });
+
+  // Load all device activities for "today" list
+  const allActs=[];
+  for(const dev of Object.values(devMap)){
+    try{
+      const da=await(await fetch('/api/activity/'+dev.ip)).json();
+      da.today.forEach(a=>{a._device=dev.name;allActs.push(a)});
+    }catch(e){}
+  }
+  // Merge by name
+  const merged={};
+  allActs.forEach(a=>{
+    if(!merged[a.name])merged[a.name]={...a,devices_list:[],total_queries:0};
+    merged[a.name].total_queries+=a.queries;
+    if(!merged[a.name].devices_list.includes(a._device))merged[a.name].devices_list.push(a._device);
+  });
+  const sorted=Object.values(merged).sort((a,b)=>b.total_queries-a.total_queries);
+  document.getElementById('today-cnt').textContent=sorted.length;
+  document.getElementById('today-apps').innerHTML=sorted.map(a=>`<div class="app-row">
+    <div class="app-icon" style="background:${a.color||'#5a7a8a'}">${gi(a.icon)}</div>
+    <div class="app-info">
+      <div class="app-name">${a.name}</div>
+      <div class="app-cat">${a.category}</div>
+      <div class="app-domains">${a.devices_list.join(', ')}</div>
+    </div>
+    <div class="app-stats">
+      <div class="app-queries">${fmt(a.total_queries)}</div>
+      <div class="app-devices">${a.devices_list.length} device${a.devices_list.length>1?'s':''}</div>
+    </div>
+  </div>`).join('');
+}
+
+/* ══ DNS View ══ */
+async function loadDnsView(){
+  const[topRes,recRes]=await Promise.all([fetch('/api/dns_top_domains'),fetch('/api/dns_recent')]);
+  const[topData,recData]=await Promise.all([topRes.json(),recRes.json()]);
+
+  document.getElementById('top-cnt').textContent=topData.length;
+  document.getElementById('top-tbody').innerHTML=topData.map(d=>{
+    const svc=classifyDom(d.domain);
+    return `<tr><td class="dom">${d.domain}</td><td><span style="color:${svc.color}">${gi(svc.icon)} ${svc.name}</span></td>
+      <td class="cnt">${d.cnt}</td><td style="color:var(--text-d)">${d.unique_clients}</td></tr>`;
+  }).join('');
+
+  document.getElementById('recent-tbody').innerHTML=recData.map(d=>{
+    const svc=classifyDom(d.domain);
+    return `<tr><td class="tm">${st(d.ts)}</td><td style="color:var(--green);font-size:.7rem">${d.device_name||d.client_ip}</td>
+      <td><span style="color:${svc.color};font-size:.7rem">${gi(svc.icon)} ${svc.name}</span></td><td class="dom">${d.domain}</td></tr>`;
+  }).join('');
+}
+
+/* Domain classifier (client-side mirror) */
+const SVC_MAP_KEYS=['instagram','cdninstagram','facebook','fbcdn','fbsbx','tiktok','tiktokcdn',
+  'youtube','googlevideo','ytimg','whatsapp','telegram','snapchat','snap.com','sc-cdn','spotify',
+  'scdn.co','netflix','nflxvideo','twitter','twimg','x.com','discord','reddit','redd.it',
+  'google','gmail','chatgpt','openai','anthropic','claude','apple','icloud','microsoft',
+  'amazon','tiktok','steam','twitch','linkedin','pinterest','deezer','soundcloud','firebase',
+  'doubleclick','googlesyndication','analytics','datadoghq','cloudflare','akamai','threads.net',
+  'signal.org','viber','roblox','jumia','aliexpress','shahid'];
+function classifyDom(domain){
+  const dl=domain.toLowerCase();
+  for(const k of SVC_MAP_KEYS){
+    if(dl.includes(k)){
+      // Return approximate info
+      const cats={'instagram':'Social Media','facebook':'Social Media','fbcdn':'Social Media','tiktok':'Social Media',
+        'youtube':'Streaming','googlevideo':'Streaming','whatsapp':'Messaging','telegram':'Messaging',
+        'spotify':'Music','netflix':'Streaming','twitter':'Social Media','discord':'Messaging',
+        'google':'Google','chatgpt':'AI','openai':'AI','anthropic':'AI','claude':'AI',
+        'apple':'Apple','microsoft':'Microsoft','amazon':'Shopping','reddit':'Social Media',
+        'snapchat':'Social Media','steam':'Gaming','twitch':'Streaming','deezer':'Music',
+        'doubleclick':'Ads/Tracking','analytics':'Ads/Tracking','cloudflare':'Infrastructure'};
+      const names={'instagram':'Instagram','facebook':'Facebook','fbcdn':'Facebook','tiktok':'TikTok',
+        'youtube':'YouTube','googlevideo':'YouTube','ytimg':'YouTube','whatsapp':'WhatsApp',
+        'telegram':'Telegram','spotify':'Spotify','scdn.co':'Spotify','netflix':'Netflix',
+        'twitter':'X/Twitter','twimg':'X/Twitter','discord':'Discord','google':'Google',
+        'gmail':'Gmail','chatgpt':'ChatGPT','openai':'ChatGPT','anthropic':'Claude','claude':'Claude',
+        'apple':'Apple','icloud':'iCloud','microsoft':'Microsoft','amazon':'Amazon','reddit':'Reddit',
+        'snapchat':'Snapchat','snap.com':'Snapchat','steam':'Steam','twitch':'Twitch',
+        'deezer':'Deezer','soundcloud':'SoundCloud','doubleclick':'Google Ads',
+        'analytics':'Analytics','datadoghq':'Datadog','cloudflare':'Cloudflare',
+        'linkedin':'LinkedIn','pinterest':'Pinterest','threads.net':'Threads',
+        'roblox':'Roblox','signal.org':'Signal','viber':'Viber','shahid':'Shahid'};
+      const icons={'instagram':'instagram','facebook':'facebook','tiktok':'tiktok','youtube':'youtube',
+        'whatsapp':'whatsapp','telegram':'telegram','spotify':'spotify','netflix':'netflix',
+        'twitter':'twitter','discord':'discord','google':'google','gmail':'gmail',
+        'chatgpt':'chatgpt','anthropic':'claude','claude':'claude','apple':'apple',
+        'microsoft':'microsoft','amazon':'amazon','reddit':'reddit','snapchat':'snapchat',
+        'steam':'steam','twitch':'twitch','deezer':'deezer'};
+      const n=names[k]||k;const c=CAT_COLORS[cats[k]||'Other']||'#5a7a8a';
+      return{name:n,color:c,icon:icons[k]||'other'};
+    }
+  }
+  return{name:domain,color:'#5a7a8a',icon:'other'};
+}
+
+/* ══ Bandwidth charts ══ */
+async function loadDevBw(mac){
+  const d=await(await fetch('/api/bandwidth/'+mac)).json();
+  const info=devMap[mac];
+  document.getElementById('bw-rate').textContent=info?info.tx_rate+' Mbps':'';
+  if(bwChart)bwChart.destroy();
+  bwChart=new Chart(document.getElementById('bwChart'),{type:'line',
+    data:{labels:d.labels,datasets:[
+      {label:'Download',data:d.tx,borderColor:'#00f0ff',backgroundColor:'rgba(0,240,255,.06)',fill:true,tension:.4,borderWidth:1.5,pointRadius:0},
+      {label:'Upload',data:d.rx,borderColor:'#a855f7',backgroundColor:'rgba(168,85,247,.06)',fill:true,tension:.4,borderWidth:1.5,pointRadius:0}
+    ]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:300},
+      plugins:{legend:{labels:{boxWidth:8,usePointStyle:true,pointStyle:'circle'}}},
+      scales:{x:{ticks:{maxTicksLimit:12},grid:{color:'rgba(255,255,255,.03)'}},y:{grid:{color:'rgba(255,255,255,.03)'}}}}
+  });
+}
+async function loadAllBw(){
+  const d=await(await fetch('/api/bandwidth_summary')).json();
+  document.getElementById('bw-rate').textContent=d.length+' devices';
+  if(bwChart)bwChart.destroy();
+  bwChart=new Chart(document.getElementById('bwChart'),{type:'bar',
+    data:{labels:d.map(x=>x.name),datasets:[
+      {label:'Download',data:d.map(x=>x.tx_total),backgroundColor:'rgba(0,240,255,.6)',borderRadius:4},
+      {label:'Upload',data:d.map(x=>x.rx_total),backgroundColor:'rgba(168,85,247,.6)',borderRadius:4}
+    ]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:300},
+      plugins:{legend:{labels:{boxWidth:8,usePointStyle:true,pointStyle:'circle'}}},
+      scales:{x:{grid:{display:false}},y:{grid:{color:'rgba(255,255,255,.03)'}}}}
+  });
+}
+
+/* Ping */
+function updPing(h){
+  if(!h||!h.length)return;
+  if(pingChart)pingChart.destroy();
+  pingChart=new Chart(document.getElementById('pingChart'),{type:'line',
+    data:{labels:h.map(p=>p.ts),datasets:[
+      {label:'Avg',data:h.map(p=>p.avg),borderColor:'#00ff88',borderWidth:1.5,pointRadius:0,tension:.3,fill:false},
+      {label:'Max',data:h.map(p=>p.max),borderColor:'#ff3355',borderWidth:1,pointRadius:0,tension:.3,borderDash:[3,3],fill:false},
+      {label:'Jitter',data:h.map(p=>p.jitter),borderColor:'#ff9f1a',borderWidth:1,pointRadius:0,tension:.3,
+        fill:{target:'origin',above:'rgba(255,159,26,.05)'}}
+    ]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:300},
+      plugins:{legend:{labels:{boxWidth:6,usePointStyle:true,pointStyle:'circle',font:{size:9}}}},
+      scales:{x:{display:false},y:{grid:{color:'rgba(255,255,255,.03)'},ticks:{callback:v=>v+'ms'}}}}
+  });
+}
+
+/* Feed */
+async function loadFeed(){
+  const d=await(await fetch('/api/dns_recent')).json();
+  const c=document.getElementById('dns-feed'),sc=c.scrollTop;
+  if(!d.length){c.innerHTML='<div style="padding:30px;text-align:center;color:var(--text-d)">Listening...</div>';return}
+  c.innerHTML=d.slice(0,60).map(x=>{
+    const svc=classifyDom(x.domain);
+    return `<div class="fi"><div class="fi-top"><span class="fi-dev">${x.device_name||x.client_ip}</span><span class="fi-tm">${st(x.ts)}</span></div>
+      <div><span class="fi-app" style="color:${svc.color}">${gi(svc.icon)} ${svc.name}</span><span class="fi-dom">${x.domain}</span></div></div>`;
+  }).join('');
+  c.scrollTop=sc;
+}
+function updAlerts(alerts,events){
+  const c=document.getElementById('alerts-feed'),sc=c.scrollTop;
+  let h='';
+  events.forEach(e=>{
+    const ic=e.event_type==='connected';
+    h+=`<div class="ai"><div class="ai-dot ${ic?'info':'warn'}"></div><div class="ai-msg">${e.details||e.event_type}</div><div class="ai-tm">${st(e.ts)}</div></div>`;
+  });
+  if(!h)h='<div style="padding:20px;text-align:center;color:var(--text-d);font-size:.7rem">Monitoring...</div>';
+  c.innerHTML=h;c.scrollTop=sc;
+}
+
+function tick(){document.getElementById('h-clock').textContent=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+
+/* ══ Control Panel: Blocklist ══ */
+async function addBlock(){
+  const pattern=document.getElementById('block-input').value.trim();
+  const target=document.getElementById('block-target').value.trim();
+  if(!pattern)return;
+  await fetch('/api/blocklist',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({domain_pattern:pattern,service_name:pattern,target_ip:target})});
+  document.getElementById('block-input').value='';
+  loadBlocklist();
+}
+function quickBlock(pattern,name){
+  fetch('/api/blocklist',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({domain_pattern:pattern,service_name:name})}).then(()=>loadBlocklist());
+}
+async function loadBlocklist(){
+  const d=await(await fetch('/api/blocklist')).json();
+  const el=document.getElementById('blocklist');
+  if(!d.length){el.innerHTML='<div style="padding:30px;text-align:center;color:var(--text-d)">No blocked domains yet</div>';return}
+  el.innerHTML=d.map(r=>`<div class="app-row" style="opacity:${r.active?1:0.4}">
+    <div class="app-icon" style="background:var(--red)">\u{1F6AB}</div>
+    <div class="app-info">
+      <div class="app-name">${r.service_name}</div>
+      <div class="app-domains">${r.domain_pattern}${r.target_ip?' ('+r.target_ip+')':' (all devices)'}</div>
+    </div>
+    <div style="display:flex;gap:6px">
+      <button onclick="toggleBlock(${r.id})" style="background:${r.active?'var(--orange)':'var(--green)'};border:none;color:#fff;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:.7rem">${r.active?'PAUSE':'ENABLE'}</button>
+      <button onclick="deleteBlock(${r.id})" style="background:var(--border);border:none;color:var(--red);padding:4px 10px;border-radius:4px;cursor:pointer;font-size:.7rem">DELETE</button>
+    </div>
+  </div>`).join('');
+}
+async function toggleBlock(id){await fetch('/api/blocklist/'+id+'/toggle',{method:'POST'});loadBlocklist()}
+async function deleteBlock(id){await fetch('/api/blocklist/'+id,{method:'DELETE'});loadBlocklist()}
+
+/* ══ Screen Time ══ */
+async function loadScreenTime(ip,name){
+  document.getElementById('st-device').textContent=name||ip;
+  const d=await(await fetch('/api/screentime/'+ip)).json();
+  document.getElementById('st-total').innerHTML=`${d.total_str}<div style="font-size:.6rem;color:var(--text-d);margin-top:2px">${d.total_sessions} sessions &middot; ${d.total_connections} connections</div>`;
+  const el=document.getElementById('screentime-list');
+  if(!d.apps.length){el.innerHTML='<div style="padding:30px;text-align:center;color:var(--text-d)">No data yet</div>';return}
+  el.innerHTML=d.apps.map(a=>{
+    const pct=Math.min(100,a.seconds/(d.total_seconds||1)*100);
+    const sessInfo=a.session_list.map(s=>`<span style="color:var(--text-d);font-size:.55rem">${s.start}-${s.end}</span>`).join(' ');
+    return `<div class="app-row" style="flex-wrap:wrap">
+      <div class="app-icon" style="background:${a.color}">${gi(a.icon)}</div>
+      <div class="app-info" style="flex:1;min-width:150px">
+        <div class="app-name">${a.name}${a.is_active?' <span style="color:var(--green);font-size:.6rem">● LIVE</span>':''}</div>
+        <div class="app-cat">${a.category}</div>
+        <div style="background:var(--border);border-radius:3px;height:5px;margin-top:4px;overflow:hidden">
+          <div style="width:${pct}%;height:100%;background:${a.color};border-radius:3px;transition:width .5s"></div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:4px;font-size:.58rem;font-family:var(--mono);color:var(--text-d)">
+          <span>First: ${a.first_seen}</span>
+          <span>Last: ${a.last_seen}</span>
+          <span>${a.sessions} session${a.sessions>1?'s':''}</span>
+          <span>${a.dns_hits} DNS + ${a.sni_hits} SNI</span>
+        </div>
+      </div>
+      <div class="app-stats" style="min-width:70px">
+        <div class="app-queries" style="font-size:1rem">${a.duration_str}</div>
+        <div class="app-devices">${a.connections} req</div>
+      </div>
+    </div>`}).join('');
+}
+
+/* ══ Reports ══ */
+let weeklyChart=null, hourlyChart=null;
+async function loadReports(){
+  const d=await(await fetch('/api/history/daily')).json();
+
+  // Weekly chart
+  if(weeklyChart)weeklyChart.destroy();
+  weeklyChart=new Chart(document.getElementById('weeklyChart'),{type:'bar',
+    data:{labels:d.map(x=>x.date.substring(5)),datasets:[
+      {label:'DNS Queries',data:d.map(x=>x.total_dns),backgroundColor:'rgba(0,240,255,.6)',borderRadius:4}
+    ]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:300},indexAxis:'y',
+      plugins:{legend:{display:false}},scales:{x:{grid:{color:'rgba(255,255,255,.03)'}},y:{grid:{display:false}}}}
+  });
+
+  // Daily detail cards
+  const el=document.getElementById('daily-reports');
+  el.innerHTML=d.map(day=>{
+    const apps=day.top_apps.slice(0,5).map(a=>`<span style="color:${a.color};margin-right:6px">${gi(a.icon)} ${a.name}(${a.queries})</span>`).join('');
+    const devs=day.devices.map(dv=>`<span style="color:var(--cyan);margin-right:8px">${dv.name}: ${fmt(dv.queries)}</span>`).join('');
+    return `<div style="padding:10px 14px;border-bottom:1px solid var(--border)">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+        <span style="font-weight:600;font-size:.85rem">${day.date}</span>
+        <span style="font-family:var(--mono);color:var(--orange)">${fmt(day.total_dns)} queries</span>
+      </div>
+      <div style="font-size:.65rem;margin-bottom:3px">${apps||'No data'}</div>
+      <div style="font-size:.6rem;color:var(--text-d)">${devs||''}</div>
+    </div>`}).join('');
+}
+
+async function loadHourly(ip,name){
+  document.getElementById('hr-device').textContent=name||ip;
+  const d=await(await fetch('/api/history/hourly/'+ip)).json();
+  if(hourlyChart)hourlyChart.destroy();
+  hourlyChart=new Chart(document.getElementById('hourlyChart'),{type:'bar',
+    data:{labels:d.map(x=>x.hour+':00'),datasets:[
+      {label:'Queries',data:d.map(x=>x.total),backgroundColor:d.map(x=>x.total>0?'rgba(0,240,255,.6)':'rgba(0,240,255,.1)'),borderRadius:3}
+    ]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:300},
+      plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{grid:{color:'rgba(255,255,255,.03)'}}}}
+  });
+  const el=document.getElementById('hourly-detail');
+  el.innerHTML=d.filter(h=>h.total>0).map(h=>`<div style="padding:6px 14px;border-bottom:1px solid rgba(255,255,255,.03);display:flex;justify-content:space-between;font-size:.75rem">
+    <span style="font-family:var(--mono);color:var(--cyan)">${h.hour}:00</span>
+    <span style="color:var(--orange);font-family:var(--mono)">${h.total}</span>
+    <span style="color:var(--text-d);font-size:.65rem">${h.top_apps.map(a=>a.name).join(', ')}</span>
+  </div>`).join('');
+}
+
+/* ══ Tab switch enhanced ══ */
+const TAB_IDS=['overview','activity','dns','control','reports','router'];
+function switchTab(id){
+  const tabs=document.querySelectorAll('.tab');
+  TAB_IDS.forEach((tid,i)=>{if(tabs[i])tabs[i].classList.toggle('active',tid===id)});
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  const viewEl=document.getElementById('v-'+id);
+  if(viewEl)viewEl.classList.add('active');
+  if(id==='activity')loadGlobalActivity();
+  if(id==='dns')loadDnsView();
+  if(id==='control'){loadBlocklist();buildDevBtns()}
+  if(id==='reports'){loadReports();buildReportDevBtns()}
+  if(id==='router')loadRouterTab();
+}
+
+/* ══ Router Control ══ */
+async function routerAction(action,data){
+  const msgEl=document.getElementById('router-msg');
+  msgEl.style.display='block';msgEl.style.color='var(--cyan)';msgEl.textContent='Sending command...';
+  try{
+    const res=await fetch('/api/router/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+    const d=await res.json();
+    if(d.ok){msgEl.style.color='var(--green)';msgEl.textContent=d.msg||'Done!'}
+    else{msgEl.style.color='var(--red)';msgEl.textContent='Error: '+(d.error||'unknown')}
+    if(action==='reboot')msgEl.textContent+=' Page will reconnect in ~60s.';
+    setTimeout(()=>loadRouterTab(),3000);
+  }catch(e){msgEl.style.color='var(--red)';msgEl.textContent='Failed: '+e.message}
+}
+
+async function loadRouterTab(){
+  // Load router info
+  try{
+    const d=await(await fetch('/api/router/status')).json();
+    document.getElementById('r-ssid').value=d.ssid||'';
+    const infoEl=document.getElementById('router-info');
+    infoEl.innerHTML=`
+      <div style="font-family:var(--mono);font-size:.75rem;line-height:2">
+        <div><span style="color:var(--text-d)">Model:</span> <span style="color:var(--cyan)">${d.model}</span></div>
+        <div><span style="color:var(--text-d)">Firmware:</span> <span style="color:var(--text)">${d.firmware}</span></div>
+        <div><span style="color:var(--text-d)">Uptime:</span> <span style="color:var(--green)">${d.uptime}</span></div>
+        <div><span style="color:var(--text-d)">SSID:</span> <span style="color:var(--cyan)">${d.ssid}</span> ${d.hidden?'<span style="color:var(--orange)">(HIDDEN)</span>':''}</div>
+        <div><span style="color:var(--text-d)">Channel:</span> <span style="color:var(--text)">${d.channel}</span></div>
+        <div><span style="color:var(--text-d)">DSL Down:</span> <span style="color:var(--blue)">${d.dsl_down}</span></div>
+        <div><span style="color:var(--text-d)">DSL Up:</span> <span style="color:var(--purple)">${d.dsl_up}</span></div>
+      </div>`;
+    // Set channel dropdown
+    const chanEl=document.getElementById('r-chan');
+    if(d.channel)chanEl.value=d.channel;
+    // Fill router creds fields with current IP
+    document.getElementById('new-router-ip').value=d.ip||'';
+    document.getElementById('new-router-user').value=d.router_user||'admin';
+  }catch(e){document.getElementById('router-info').innerHTML='<span style="color:var(--red)">Cannot reach router</span>'}
+
+  // Load device list for kick buttons
+  const kickEl=document.getElementById('kick-list');
+  kickEl.innerHTML=Object.values(devMap).map(d=>`
+    <div class="app-row">
+      <div class="app-icon" style="background:${d.online?'var(--green)':'var(--border)'}">${DEV_ICONS[d.device_type]||DEV_ICONS.unknown}</div>
+      <div class="app-info">
+        <div class="app-name">${d.name}</div>
+        <div class="app-cat">${d.ip} &middot; ${d.mac}</div>
+      </div>
+      <button onclick="if(confirm('Block ${esc(d.name)} from WiFi?')){routerAction('kick',{mac:'${d.mac}'})}"
+        style="background:var(--red);border:none;color:#fff;padding:5px 12px;border-radius:4px;cursor:pointer;font-weight:600;font-size:.7rem">KICK</button>
+    </div>`).join('');
+}
+
+function buildDevBtns(){
+  const el=document.getElementById('st-device-btns');
+  el.innerHTML=Object.values(devMap).map(d=>
+    `<button onclick="loadScreenTime('${d.ip}','${esc(d.name)}')" style="background:var(--bg-card);border:1px solid var(--border);color:var(--cyan);padding:4px 10px;border-radius:4px;cursor:pointer;font-size:.7rem;font-family:var(--mono)">${DEV_ICONS[d.device_type]||''} ${d.name}</button>`
+  ).join('');
+}
+function buildReportDevBtns(){
+  const el=document.getElementById('hr-device-btns');
+  el.innerHTML=Object.values(devMap).map(d=>
+    `<button onclick="loadHourly('${d.ip}','${esc(d.name)}')" style="background:var(--bg-card);border:1px solid var(--border);color:var(--cyan);padding:4px 10px;border-radius:4px;cursor:pointer;font-size:.7rem;font-family:var(--mono)">${DEV_ICONS[d.device_type]||''} ${d.name}</button>`
+  ).join('');
+}
+
+/* ══ Dashboard settings ══ */
+async function changeDashPass(){
+  const p=document.getElementById('new-dash-pass').value;
+  if(!p||p.length<4){alert('Password too short');return}
+  const msg=document.getElementById('settings-msg');
+  msg.style.display='block';msg.style.color='var(--cyan)';msg.textContent='Updating...';
+  const res=await fetch('/api/settings/dashboard-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p})});
+  const d=await res.json();
+  if(d.ok){msg.style.color='var(--green)';msg.textContent='Dashboard password changed!';document.getElementById('new-dash-pass').value=''}
+  else{msg.style.color='var(--red)';msg.textContent=d.error||'Failed'}
+}
+async function changeRouterCreds(){
+  const ip=document.getElementById('new-router-ip').value.trim();
+  const user=document.getElementById('new-router-user').value.trim();
+  const pass=document.getElementById('new-router-pass').value;
+  if(!ip){alert('Router IP required');return}
+  const msg=document.getElementById('settings-msg');
+  msg.style.display='block';msg.style.color='var(--cyan)';msg.textContent='Updating...';
+  const res=await fetch('/api/settings/router-credentials',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({router_ip:ip,router_user:user||'admin',router_pass:pass})});
+  const d=await res.json();
+  if(d.ok){msg.style.color='var(--green)';msg.textContent='Router credentials updated! Restart app to apply.'}
+  else{msg.style.color='var(--red)';msg.textContent=d.error||'Failed'}
+}
+
+refresh();tick();
+setInterval(refresh,10000);
+setInterval(tick,1000);
+</script>
+</body>
+</html>
