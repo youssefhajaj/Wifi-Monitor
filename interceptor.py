@@ -209,8 +209,8 @@ def packet_handler(pkt):
             return
 
         client_ip = ip_layer.src
-        # Only log local network clients
-        if not client_ip.startswith("192.168.1."):
+        # Only log local network clients (private IPs)
+        if not (client_ip.startswith("192.168.") or client_ip.startswith("10.") or client_ip.startswith("172.")):
             return
         # Skip our own traffic (we already capture that via DNS)
         if client_ip == MY_IP:
@@ -272,7 +272,7 @@ def start_arp_spoofer():
 
     # Set up NAT so forwarded packets have correct source
     nat_rules = f"""
-nat on en0 from 192.168.1.0/24 to any -> (en0)
+nat on en0 from any to any -> (en0)
 pass all
 """
     with open("/tmp/netsight_nat.conf", "w") as f:
@@ -300,7 +300,7 @@ pass all
                 # Also try to discover via ARP scan
                 try:
                     ans, _ = srp(
-                        Ether(dst="ff:ff:ff:ff:ff:ff") / ARP(pdst="192.168.1.0/24"),
+                        Ether(dst="ff:ff:ff:ff:ff:ff") / ARP(pdst=f"{_get_gateway_ip()}/24"),
                         timeout=2, verbose=False, iface=INTERFACE,
                     )
                     for _, rcv in ans:

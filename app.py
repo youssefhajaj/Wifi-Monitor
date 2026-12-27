@@ -1574,7 +1574,7 @@ class RouterControl:
     def change_channel(self, channel):
         self._post("form2WlanSetup.cgi", {
             "wlanDisabled": "OFF", "band": "10", "mode": "0",
-            "ssid": realtime_stats.get("ssid", "jupiter"),
+            "ssid": realtime_stats.get("ssid", ""),
             "chan": str(channel), "txpower": "0",
             "chanwid": "0", "ctlband": "0",
             "basicrates": "15", "operrates": "4095",
@@ -1672,7 +1672,7 @@ class RouterControl:
             from scapy.all import RadioTap, Dot11, Dot11Deauth, sendp
             mac_target = mac_address.lower()
             # Get router BSSID
-            bssid = "bc:0f:9a:94:2f:57"  # fallback
+            bssid = "ff:ff:ff:ff:ff:ff"  # fallback broadcast
             try:
                 from scapy.all import get_if_hwaddr
                 # Read from our device list
@@ -1701,7 +1701,7 @@ class RouterControl:
     def enable_wifi(self):
         self._post("form2WlanSetup.cgi", {
             "wlanDisabled": "OFF", "band": "10", "mode": "0",
-            "ssid": realtime_stats.get("ssid", "jupiter"),
+            "ssid": realtime_stats.get("ssid", ""),
             "chan": "0", "txpower": "0",
             "chanwid": "0", "ctlband": "0",
             "basicrates": "15", "operrates": "4095",
@@ -1766,13 +1766,17 @@ class RouterControl:
         })
         # Set DHCP DNS (what devices receive)
         if mode == "1" and dns1:
+            rip = ROUTER_IP()
+            # Derive DHCP range from router IP (e.g. 192.168.1.1 -> 192.168.1.2 - 192.168.1.254)
+            parts = rip.rsplit(".", 1)
+            prefix = parts[0] if len(parts) == 2 else "192.168.1"
             self._post("form2Dhcpd.cgi", {
-                "lan_ip": "192.168.1.1", "lan_mask": "255.255.255.0",
+                "lan_ip": rip, "lan_mask": "255.255.255.0",
                 "dhcpmode": "2",
                 "lan1": "lan1", "lan2": "lan2", "lan3": "lan3", "lan4": "lan4",
                 "wlan": "wlan", "vap0": "vap0", "vap1": "vap1", "vap2": "vap2", "vap3": "vap3",
-                "dhcpRangeStart": "192.168.1.2", "dhcpRangeEnd": "192.168.1.254",
-                "dhcpSubnetMask": "255.255.255.0", "dfgw": "192.168.1.1",
+                "dhcpRangeStart": f"{prefix}.2", "dhcpRangeEnd": f"{prefix}.254",
+                "dhcpSubnetMask": "255.255.255.0", "dfgw": rip,
                 "ltime": "1440", "dname": "",
                 "dns1": dns1, "dns2": dns2 or "8.8.8.8", "dns3": dns3 or "8.8.4.4",
                 "relayaddr": "192.168.2.242",
