@@ -184,7 +184,7 @@ button:hover{filter:brightness(1.2)}
     <span>CH: <span class="v" id="h-ch">—</span></span>
     <span>DSL: <span class="v" id="h-dsl">—</span></span>
     <span id="h-clock" style="color:var(--cyan)"></span>
-    <a href="/logout" style="color:var(--red);text-decoration:none;font-size:.7rem;padding:4px 10px;border:1px solid var(--red);border-radius:4px" onclick="return confirm('Logout?')">LOGOUT</a>
+    <a href="#" style="color:var(--red);text-decoration:none;font-size:.7rem;padding:4px 10px;border:1px solid var(--red);border-radius:4px" onclick="doLogout();return false">LOGOUT</a>
   </div>
 </div>
 
@@ -326,7 +326,7 @@ button:hover{filter:brightness(1.2)}
           <div class="st-l" style="margin-bottom:4px">WiFi Password</div>
           <div style="display:flex;gap:6px">
             <input id="r-pass" type="text" placeholder="New password (min 8 chars)" style="flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-family:var(--mono);font-size:.85rem">
-            <button onclick="if(confirm('Change WiFi password? All devices will disconnect!')){routerAction('password',{password:document.getElementById('r-pass').value})}" style="background:var(--orange);border:none;color:#000;padding:8px 14px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.75rem">CHANGE</button>
+            <button onclick="confirmAction('Change WiFi Password','All devices will disconnect and need the new password to reconnect.','Change',()=>routerAction('password',{password:document.getElementById('r-pass').value}))" style="background:var(--orange);border:none;color:#000;padding:8px 14px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.75rem">CHANGE</button>
           </div>
         </div>
         <!-- Channel -->
@@ -356,8 +356,8 @@ button:hover{filter:brightness(1.2)}
       <div style="padding:14px;border-top:1px solid var(--border)">
         <div class="st-l" style="margin-bottom:8px;color:var(--red)">POWER CONTROLS</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button onclick="if(confirm('Reboot router? All devices will disconnect for ~60 seconds.')){routerAction('reboot',{})}" style="background:var(--red);border:none;color:#fff;padding:10px 20px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.8rem">REBOOT ROUTER</button>
-          <button onclick="if(confirm('Turn OFF WiFi? All wireless devices will disconnect!')){routerAction('wifi',{enabled:false})}" style="background:#550000;border:1px solid var(--red);color:var(--red);padding:10px 20px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.8rem">DISABLE WIFI</button>
+          <button onclick="confirmAction('Reboot Router','All devices will disconnect for about 60 seconds.','Reboot',()=>routerAction('reboot',{}))" style="background:var(--red);border:none;color:#fff;padding:10px 20px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.8rem">REBOOT ROUTER</button>
+          <button onclick="confirmAction('Disable WiFi','All wireless devices will immediately lose connection.','Disable',()=>routerAction('wifi',{enabled:false}))" style="background:#550000;border:1px solid var(--red);color:var(--red);padding:10px 20px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.8rem">DISABLE WIFI</button>
           <button onclick="routerAction('wifi',{enabled:true})" style="background:#005500;border:1px solid var(--green);color:var(--green);padding:10px 20px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.8rem">ENABLE WIFI</button>
         </div>
       </div>
@@ -420,7 +420,36 @@ button:hover{filter:brightness(1.2)}
 </div>
 </div>
 
+<!-- Custom Modal -->
+<div class="modal-bg" id="modal-bg">
+  <div class="modal">
+    <h3 id="modal-title">Confirm</h3>
+    <p id="modal-msg">Are you sure?</p>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="modalClose(false)">Cancel</button>
+      <button class="btn-danger" id="modal-ok" onclick="modalClose(true)">Confirm</button>
+    </div>
+  </div>
+</div>
+
 <script>
+/* ══ Custom Modal ══ */
+let _modalResolve=null;
+function modalShow(title,msg,btnText,btnClass){
+  document.getElementById('modal-title').textContent=title;
+  document.getElementById('modal-msg').textContent=msg;
+  const btn=document.getElementById('modal-ok');
+  btn.textContent=btnText||'Confirm';
+  btn.className=btnClass||'btn-danger';
+  document.getElementById('modal-bg').classList.add('show');
+  return new Promise(r=>{_modalResolve=r});
+}
+function modalClose(result){
+  document.getElementById('modal-bg').classList.remove('show');
+  if(_modalResolve)_modalResolve(result);
+  _modalResolve=null;
+}
+
 /* State */
 let selMac=null, devMap={}, bwChart=null, pingChart=null, catChart=null;
 const SVC_ICONS={
@@ -926,7 +955,7 @@ async function routerAction(action,data){
     if(d.ok){msgEl.style.color='var(--green)';msgEl.textContent=d.msg||'Done!'}
     else{msgEl.style.color='var(--red)';msgEl.textContent='Error: '+(d.error||'unknown')}
     if(action==='reboot')msgEl.textContent+=' Page will reconnect in ~60s.';
-    setTimeout(()=>loadRouterTab(),3000);
+    setTimeout(()=>{loadRouterTab();refresh()},3000);
   }catch(e){msgEl.style.color='var(--red)';msgEl.textContent='Failed: '+e.message}
 }
 
@@ -954,18 +983,35 @@ async function loadRouterTab(){
     document.getElementById('new-router-user').value=d.router_user||'admin';
   }catch(e){document.getElementById('router-info').innerHTML='<span style="color:var(--red)">Cannot reach router</span>'}
 
-  // Load device list for kick buttons
+  // Load blocked MACs list
+  let blockedMacs=[];
+  try{
+    const blk=await(await fetch('/api/router/blocked_macs')).json();
+    blockedMacs=(blk.blocked||[]).map(m=>m.toLowerCase());
+  }catch(e){}
+
+  // Build device list with kick/allow/disconnect
   const kickEl=document.getElementById('kick-list');
-  kickEl.innerHTML=Object.values(devMap).map(d=>`
-    <div class="app-row">
-      <div class="app-icon" style="background:${d.online?'var(--green)':'var(--border)'}">${DEV_ICONS[d.device_type]||DEV_ICONS.unknown}</div>
+  kickEl.innerHTML=Object.values(devMap).map(d=>{
+    const isBlocked=blockedMacs.some(bm=>bm.replace(/:/g,'')===d.mac.replace(/:/g,''));
+    return `<div class="app-row">
+      <div class="app-icon" style="background:${isBlocked?'var(--red)':d.online?'var(--green)':'var(--border)'}">${DEV_ICONS[d.device_type]||DEV_ICONS.unknown}</div>
       <div class="app-info">
-        <div class="app-name">${d.name}</div>
+        <div class="app-name">${d.name} ${isBlocked?'<span style="color:var(--red);font-size:.6rem">BLOCKED</span>':''}</div>
         <div class="app-cat">${d.ip} &middot; ${d.mac}</div>
       </div>
-      <button onclick="if(confirm('Block ${esc(d.name)} from WiFi?')){routerAction('kick',{mac:'${d.mac}'})}"
-        style="background:var(--red);border:none;color:#fff;padding:5px 12px;border-radius:4px;cursor:pointer;font-weight:600;font-size:.7rem">KICK</button>
-    </div>`).join('');
+      <div style="display:flex;gap:4px">
+        ${isBlocked?`
+          <button onclick="confirmAction('Unblock ${esc(d.name)}','This device will be able to reconnect to WiFi.','Unblock',()=>routerAction('unkick',{mac:'${d.mac}'}),true)"
+            style="background:var(--green);border:none;color:#000;padding:5px 10px;border-radius:4px;cursor:pointer;font-weight:600;font-size:.65rem">ALLOW</button>
+        `:`
+          <button onclick="disconnectDevice('${d.mac}','${esc(d.name)}')"
+            style="background:var(--orange);border:none;color:#000;padding:5px 10px;border-radius:4px;cursor:pointer;font-weight:600;font-size:.65rem">DISCONNECT</button>
+          <button onclick="confirmAction('Block ${esc(d.name)}','This device will be permanently blocked from WiFi until you allow it back.','Block',()=>routerAction('kick',{mac:'${d.mac}'}))"
+            style="background:var(--red);border:none;color:#fff;padding:5px 10px;border-radius:4px;cursor:pointer;font-weight:600;font-size:.65rem">KICK</button>
+        `}
+      </div>
+    </div>`}).join('');
 }
 
 function buildDevBtns(){
@@ -979,6 +1025,27 @@ function buildReportDevBtns(){
   el.innerHTML=Object.values(devMap).map(d=>
     `<button onclick="loadHourly('${d.ip}','${esc(d.name)}')" style="background:var(--bg-card);border:1px solid var(--border);color:var(--cyan);padding:4px 10px;border-radius:4px;cursor:pointer;font-size:.7rem;font-family:var(--mono)">${DEV_ICONS[d.device_type]||''} ${d.name}</button>`
   ).join('');
+}
+
+/* ══ Confirm helper ══ */
+async function confirmAction(title,msg,btnText,callback,safe){
+  const ok=await modalShow(title,msg,btnText,safe?'btn-warn':'btn-danger');
+  if(ok&&callback)callback();
+}
+async function doLogout(){
+  if(await modalShow('Logout','Are you sure you want to logout?','Logout','btn-danger'))window.location='/logout';
+}
+async function disconnectDevice(mac,name){
+  const ok=await modalShow('Disconnect '+name,'This will temporarily disconnect the device. It can reconnect automatically within seconds.','Disconnect','btn-warn');
+  if(!ok)return;
+  const msgEl=document.getElementById('router-msg');
+  msgEl.style.display='block';msgEl.style.color='var(--cyan)';msgEl.textContent='Sending deauth...';
+  try{
+    const res=await fetch('/api/router/disconnect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mac})});
+    const d=await res.json();
+    if(d.ok){msgEl.style.color='var(--green)';msgEl.textContent=d.msg}
+    else{msgEl.style.color='var(--red)';msgEl.textContent='Error: '+(d.error||'failed')}
+  }catch(e){msgEl.style.color='var(--red)';msgEl.textContent='Failed: '+e.message}
 }
 
 /* ══ Dashboard settings ══ */
