@@ -184,6 +184,17 @@ def init_db():
             threshold REAL,
             enabled INTEGER DEFAULT 1
         );
+        CREATE TABLE IF NOT EXISTS schedules (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT,
+            domain_pattern TEXT,
+            service_name TEXT,
+            start_time TEXT,
+            end_time TEXT,
+            days TEXT DEFAULT '0,1,2,3,4,5,6',
+            active INTEGER DEFAULT 1,
+            created_at TEXT
+        );
         INSERT OR IGNORE INTO alert_thresholds (metric, threshold, enabled) VALUES
             ('packet_delta', 50000, 1),
             ('dns_rate_per_device', 200, 1),
@@ -676,6 +687,70 @@ def start_ping_monitor():
 
 
 # ── Background Poller ───────────────────────────────────────────────────────
+# ── Schedule Enforcer ───────────────────────────────────────────────────────
+_active_schedules = set()  # IDs of currently enforced schedules
+
+
+def start_scheduler():
+    """Check schedules every 30s and add/remove blocklist entries."""
+    def _loop():
+        while True:
+            try:
+                now = datetime.now()
+                current_time = now.strftime("%H:%M")
+                current_day = str(now.weekday())  # 0=Monday
+
+                conn = get_db()
+                schedules = conn.execute("SELECT * FROM schedules WHERE active=1").fetchall()
+
+                for sched in schedules:
+                    sid = sched["id"]
+                    days = sched["days"].split(",")
+                    start = sched["start_time"]
+                    end = sched["end_time"]
+
+                    # Check if current time is within schedule
+                    if start <= end:
+                        in_window = start <= current_time <= end and current_day in days
+                    else:  # overnight (e.g. 22:00 - 08:00)
+                        in_window = (current_time >= start or current_time <= end) and current_day in days
+
+                    if in_window and sid not in _active_schedules:
+                        # Activate: add to blocklist
+                        existing = conn.execute(
+                            "SELECT id FROM blocklist WHERE domain_pattern=? AND service_name LIKE '%[schedule]%'",
+                            (sched["domain_pattern"],),
+                        ).fetchone()
+                        if not existing:
+                            conn.execute(
+                                "INSERT INTO blocklist (domain_pattern, service_name, target_ip, created_at, active) VALUES (?,?,?,?,1)",
+                                (sched["domain_pattern"], f"{sched['service_name']} [schedule]", "", now.isoformat()),
+                            )
+                            conn.commit()
+                            reload_blocklist()
+                            print(f"[Scheduler] Activated: {sched['service_name']} ({sched['domain_pattern']})")
+                        _active_schedules.add(sid)
+
+                    elif not in_window and sid in _active_schedules:
+                        # Deactivate: remove from blocklist
+                        conn.execute(
+                            "DELETE FROM blocklist WHERE domain_pattern=? AND service_name LIKE '%[schedule]%'",
+                            (sched["domain_pattern"],),
+                        )
+                        conn.commit()
+                        reload_blocklist()
+                        _active_schedules.discard(sid)
+                        print(f"[Scheduler] Deactivated: {sched['service_name']} ({sched['domain_pattern']})")
+
+                conn.close()
+            except Exception as e:
+                print(f"[Scheduler] Error: {e}")
+            time.sleep(30)
+
+    t = threading.Thread(target=_loop, daemon=True)
+    t.start()
+
+
 def start_poller():
     scraper = RouterScraper()
 
@@ -2059,6 +2134,80 @@ def api_diagnostics():
     })
 
 
+# ── Schedules API ──────────────────────────────────────────────────────────
+@app.route("/api/schedules", methods=["GET"])
+def api_schedules_get():
+    conn = get_db()
+    rows = conn.execute("SELECT * FROM schedules ORDER BY id DESC").fetchall()
+    conn.close()
+    return jsonify([dict(r) for r in rows])
+
+
+@app.route("/api/schedules", methods=["POST"])
+def api_schedules_add():
+    data = request.json or {}
+    pattern = data.get("domain_pattern", "").strip().lower()
+    name = data.get("name", "").strip()
+    service = data.get("service_name", pattern)
+    start_time = data.get("start_time", "").strip()
+    end_time = data.get("end_time", "").strip()
+    days = data.get("days", "0,1,2,3,4,5,6")
+
+    if not pattern:
+        return jsonify({"error": "Domain pattern required"}), 400
+    if not start_time or not end_time:
+        return jsonify({"error": "Start and end time required"}), 400
+    # Validate time format HH:MM
+    import re as _re
+    if not _re.match(r"^\d{2}:\d{2}$", start_time) or not _re.match(r"^\d{2}:\d{2}$", end_time):
+        return jsonify({"error": "Time must be HH:MM format"}), 400
+
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO schedules (name, domain_pattern, service_name, start_time, end_time, days, active, created_at) VALUES (?,?,?,?,?,?,1,?)",
+        (name or service, pattern, service, start_time, end_time, days, datetime.now().isoformat()),
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/schedules/<int:sched_id>", methods=["DELETE"])
+def api_schedules_delete(sched_id):
+    conn = get_db()
+    # Also remove any active blocklist entries from this schedule
+    sched = conn.execute("SELECT domain_pattern FROM schedules WHERE id=?", (sched_id,)).fetchone()
+    if sched:
+        conn.execute(
+            "DELETE FROM blocklist WHERE domain_pattern=? AND service_name LIKE '%[schedule]%'",
+            (sched["domain_pattern"],),
+        )
+        _active_schedules.discard(sched_id)
+    conn.execute("DELETE FROM schedules WHERE id=?", (sched_id,))
+    conn.commit()
+    conn.close()
+    reload_blocklist()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/schedules/<int:sched_id>/toggle", methods=["POST"])
+def api_schedules_toggle(sched_id):
+    conn = get_db()
+    conn.execute("UPDATE schedules SET active = CASE WHEN active=1 THEN 0 ELSE 1 END WHERE id=?", (sched_id,))
+    # If disabling, also remove blocklist entry
+    sched = conn.execute("SELECT active, domain_pattern FROM schedules WHERE id=?", (sched_id,)).fetchone()
+    if sched and not sched["active"]:
+        conn.execute(
+            "DELETE FROM blocklist WHERE domain_pattern=? AND service_name LIKE '%[schedule]%'",
+            (sched["domain_pattern"],),
+        )
+        _active_schedules.discard(sched_id)
+    conn.commit()
+    conn.close()
+    reload_blocklist()
+    return jsonify({"ok": True})
+
+
 # ── Connection History API ──────────────────────────────────────────────────
 @app.route("/api/connection_history")
 def api_connection_history():
@@ -2265,6 +2414,7 @@ if __name__ == "__main__":
         start_poller()
         start_dns_proxy()
         start_ping_monitor()
+        start_scheduler()
         # Start network interception (ARP spoof + TLS SNI capture)
         try:
             from interceptor import start_interceptor
