@@ -2134,6 +2134,44 @@ def api_diagnostics():
     })
 
 
+# ── Speed Test API ─────────────────────────────────────────────────────────
+@app.route("/api/speedtest", methods=["POST"])
+def api_speedtest():
+    """Run a simple download speed test using a known file."""
+    try:
+        # Download test: use Cloudflare's speed test endpoint (10MB)
+        import time as _time
+        url = "https://speed.cloudflare.com/__down?bytes=5000000"  # 5MB
+        start = _time.time()
+        r = requests.get(url, timeout=30, stream=True)
+        total = 0
+        for chunk in r.iter_content(8192):
+            total += len(chunk)
+        elapsed = _time.time() - start
+        download_mbps = round((total * 8) / (elapsed * 1000000), 2) if elapsed > 0 else 0
+
+        # Upload test: POST data to Cloudflare
+        upload_data = b"0" * 1000000  # 1MB
+        start = _time.time()
+        requests.post("https://speed.cloudflare.com/__up", data=upload_data, timeout=30)
+        elapsed = _time.time() - start
+        upload_mbps = round((len(upload_data) * 8) / (elapsed * 1000000), 2) if elapsed > 0 else 0
+
+        # Ping
+        lat = ping_stats.get("latency", 0)
+
+        return jsonify({
+            "ok": True,
+            "download_mbps": download_mbps,
+            "upload_mbps": upload_mbps,
+            "latency_ms": round(lat, 1),
+            "download_bytes": total,
+            "timestamp": datetime.now().isoformat(),
+        })
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
 # ── Schedules API ──────────────────────────────────────────────────────────
 @app.route("/api/schedules", methods=["GET"])
 def api_schedules_get():

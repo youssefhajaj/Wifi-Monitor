@@ -460,6 +460,17 @@ button:hover{filter:brightness(1.2)}
           <button onclick="confirmAction('Reboot Router','Recommended to improve performance. All devices disconnect for ~60s.','Reboot',()=>routerAction('reboot',{}))" style="background:var(--orange);border:none;color:#000;padding:8px 20px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.8rem">REBOOT RECOMMENDED</button>
         </div>
       </div>
+      <!-- Speed test -->
+      <div style="padding:0 20px 10px;text-align:center">
+        <button id="speedtest-btn" onclick="runSpeedTest()" style="background:var(--blue);border:none;color:#fff;padding:8px 24px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.8rem">RUN SPEED TEST</button>
+        <div id="speedtest-result" style="display:none;margin-top:10px;font-family:var(--mono);font-size:.8rem">
+          <div style="display:flex;justify-content:center;gap:20px">
+            <div><div style="color:var(--text-d);font-size:.6rem">DOWNLOAD</div><div id="st-down" style="font-size:1.3rem;font-weight:700;color:var(--green)">—</div></div>
+            <div><div style="color:var(--text-d);font-size:.6rem">UPLOAD</div><div id="st-up" style="font-size:1.3rem;font-weight:700;color:var(--purple)">—</div></div>
+            <div><div style="color:var(--text-d);font-size:.6rem">PING</div><div id="st-ping" style="font-size:1.3rem;font-weight:700;color:var(--cyan)">—</div></div>
+          </div>
+        </div>
+      </div>
       <!-- Connection stats -->
       <div style="padding:0 14px 14px">
         <div class="sh" style="padding:6px 0;border:none">Connection</div>
@@ -1351,6 +1362,28 @@ async function renameDevice(mac,currentName){
     if(d.ok){toast(`Renamed to "${newName}"`,'success');refresh()}
     else{toast(d.error||'Failed','error')}
   }catch(e){toast('Failed: '+e.message,'error')}
+}
+
+/* ══ Speed Test ══ */
+async function runSpeedTest(){
+  const btn=document.getElementById('speedtest-btn');
+  btn.textContent='TESTING...';btn.disabled=true;btn.style.opacity=0.5;
+  document.getElementById('speedtest-result').style.display='block';
+  document.getElementById('st-down').textContent='...';
+  document.getElementById('st-up').textContent='...';
+  document.getElementById('st-ping').textContent='...';
+  toast('Running speed test...','info',3000);
+  try{
+    const res=await fetch('/api/speedtest',{method:'POST'});
+    const d=await res.json();
+    if(d.ok){
+      document.getElementById('st-down').textContent=d.download_mbps+' Mbps';
+      document.getElementById('st-up').textContent=d.upload_mbps+' Mbps';
+      document.getElementById('st-ping').textContent=d.latency_ms+'ms';
+      toast(`Speed test: ${d.download_mbps} down / ${d.upload_mbps} up`,'success');
+    }else{toast(d.error||'Speed test failed','error')}
+  }catch(e){toast('Speed test failed: '+e.message,'error')}
+  btn.textContent='RUN SPEED TEST';btn.disabled=false;btn.style.opacity=1;
 }
 
 /* ══ Diagnostics ══ */
