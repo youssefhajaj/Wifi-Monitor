@@ -194,7 +194,7 @@ button:hover{filter:brightness(1.2)}
     <span>CH: <span class="v" id="h-ch">—</span></span>
     <span>DSL: <span class="v" id="h-dsl">—</span></span>
     <span id="h-clock" style="color:var(--cyan)"></span>
-    <a href="#" id="notif-btn" style="color:var(--text-d);text-decoration:none;font-size:.65rem;padding:4px 8px;border:1px solid var(--border);border-radius:4px" onclick="enableNotifications();return false" title="Enable browser notifications">\u{1F514}</a>
+    <a href="#" id="notif-btn" style="color:var(--text-d);text-decoration:none;font-size:.65rem;padding:4px 8px;border:1px solid var(--border);border-radius:4px" onclick="enableNotifications();return false" title="Enable browser notifications">&#x1F514;</a>
     <a href="#" style="color:var(--red);text-decoration:none;font-size:.7rem;padding:4px 10px;border:1px solid var(--red);border-radius:4px" onclick="doLogout();return false">LOGOUT</a>
   </div>
 </div>
@@ -269,61 +269,64 @@ button:hover{filter:brightness(1.2)}
 
 <!-- ═══ CONTROL PANEL VIEW ═══ -->
 <div class="view" id="v-control">
-<div class="act-grid">
-  <div class="act-panel">
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0;min-height:calc(100vh - 200px)">
+  <!-- Left: Instant blocking -->
+  <div class="panel">
     <div class="ph">Block Apps / Websites</div>
-    <div style="padding:12px 14px;border-bottom:1px solid var(--border)">
-      <div style="display:flex;gap:6px">
-        <input id="block-input" type="text" placeholder="Domain or app name (e.g. tiktok, instagram.com)" style="flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-family:var(--mono);font-size:.8rem">
-        <input id="block-target" type="text" placeholder="Device IP (empty=all)" style="width:130px;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-family:var(--mono);font-size:.75rem">
-        <button onclick="addBlock()" style="background:var(--red);border:none;color:#fff;padding:8px 16px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.8rem">BLOCK</button>
+    <div style="padding:10px 12px;border-bottom:1px solid var(--border)">
+      <div style="display:flex;gap:5px">
+        <input id="block-input" type="text" placeholder="Domain or app name" style="flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:7px 10px;border-radius:6px;font-family:var(--mono);font-size:.75rem">
+        <button onclick="addBlock()" style="background:var(--red);border:none;color:#fff;padding:7px 12px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.75rem">BLOCK</button>
       </div>
-      <div style="margin-top:6px;font-size:.6rem;color:var(--text-d)">Quick block:
-        <span onclick="quickBlock('tiktok','TikTok')" style="color:var(--cyan);cursor:pointer;margin:0 4px">TikTok</span>
-        <span onclick="quickBlock('instagram','Instagram')" style="color:var(--pink);cursor:pointer;margin:0 4px">Instagram</span>
-        <span onclick="quickBlock('facebook','Facebook')" style="color:#1877F2;cursor:pointer;margin:0 4px">Facebook</span>
-        <span onclick="quickBlock('youtube','YouTube')" style="color:var(--red);cursor:pointer;margin:0 4px">YouTube</span>
-        <span onclick="quickBlock('snapchat','Snapchat')" style="color:var(--yellow);cursor:pointer;margin:0 4px">Snapchat</span>
-        <span onclick="quickBlock('netflix','Netflix')" style="color:var(--red);cursor:pointer;margin:0 4px">Netflix</span>
-        <span onclick="quickBlock('discord','Discord')" style="color:var(--purple);cursor:pointer;margin:0 4px">Discord</span>
+      <div style="margin-top:5px;font-size:.55rem;color:var(--text-d)">Quick:
+        <span onclick="quickBlock('tiktok','TikTok')" style="color:var(--cyan);cursor:pointer;margin:0 3px">TikTok</span>
+        <span onclick="quickBlock('instagram','Instagram')" style="color:var(--pink);cursor:pointer;margin:0 3px">Instagram</span>
+        <span onclick="quickBlock('facebook','Facebook')" style="color:#1877F2;cursor:pointer;margin:0 3px">Facebook</span>
+        <span onclick="quickBlock('youtube','YouTube')" style="color:var(--red);cursor:pointer;margin:0 3px">YouTube</span>
+        <span onclick="quickBlock('snapchat','Snapchat')" style="color:var(--yellow);cursor:pointer;margin:0 3px">Snapchat</span>
+        <span onclick="quickBlock('netflix','Netflix')" style="color:var(--red);cursor:pointer;margin:0 3px">Netflix</span>
       </div>
     </div>
     <div class="pb" id="blocklist"></div>
-    <div class="ph">Scheduled Blocking (Bedtime Mode)</div>
-    <div style="padding:12px 14px;border-bottom:1px solid var(--border)">
-      <div style="display:flex;gap:6px;margin-bottom:6px">
-        <input id="sched-pattern" type="text" placeholder="App (e.g. tiktok)" style="flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:7px 10px;border-radius:6px;font-family:var(--mono);font-size:.75rem">
-        <input id="sched-start" type="time" value="22:00" style="width:90px;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:7px 8px;border-radius:6px;font-family:var(--mono);font-size:.75rem">
-        <input id="sched-end" type="time" value="08:00" style="width:90px;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:7px 8px;border-radius:6px;font-family:var(--mono);font-size:.75rem">
+  </div>
+
+  <!-- Center: Scheduled blocking -->
+  <div class="panel">
+    <div class="ph">Scheduled Blocking (Bedtime)</div>
+    <div style="padding:10px 12px;border-bottom:1px solid var(--border)">
+      <div style="display:flex;gap:5px;margin-bottom:5px">
+        <input id="sched-pattern" type="text" placeholder="App (e.g. tiktok)" style="flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:7px 8px;border-radius:6px;font-family:var(--mono);font-size:.75rem">
+        <input id="sched-start" type="time" value="22:00" style="width:80px;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:7px 6px;border-radius:6px;font-family:var(--mono);font-size:.7rem">
+        <input id="sched-end" type="time" value="08:00" style="width:80px;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:7px 6px;border-radius:6px;font-family:var(--mono);font-size:.7rem">
       </div>
-      <div style="display:flex;gap:4px;margin-bottom:6px;flex-wrap:wrap" id="sched-days">
-        <label style="font-size:.6rem;color:var(--text-d);display:flex;align-items:center;gap:2px"><input type="checkbox" value="0" checked style="width:12px;height:12px">Mon</label>
-        <label style="font-size:.6rem;color:var(--text-d);display:flex;align-items:center;gap:2px"><input type="checkbox" value="1" checked style="width:12px;height:12px">Tue</label>
-        <label style="font-size:.6rem;color:var(--text-d);display:flex;align-items:center;gap:2px"><input type="checkbox" value="2" checked style="width:12px;height:12px">Wed</label>
-        <label style="font-size:.6rem;color:var(--text-d);display:flex;align-items:center;gap:2px"><input type="checkbox" value="3" checked style="width:12px;height:12px">Thu</label>
-        <label style="font-size:.6rem;color:var(--text-d);display:flex;align-items:center;gap:2px"><input type="checkbox" value="4" checked style="width:12px;height:12px">Fri</label>
-        <label style="font-size:.6rem;color:var(--text-d);display:flex;align-items:center;gap:2px"><input type="checkbox" value="5" checked style="width:12px;height:12px">Sat</label>
-        <label style="font-size:.6rem;color:var(--text-d);display:flex;align-items:center;gap:2px"><input type="checkbox" value="6" checked style="width:12px;height:12px">Sun</label>
+      <div style="display:flex;gap:3px;margin-bottom:5px;flex-wrap:wrap" id="sched-days">
+        <label style="font-size:.55rem;color:var(--text-d);display:flex;align-items:center;gap:1px"><input type="checkbox" value="0" checked style="width:11px;height:11px">Mon</label>
+        <label style="font-size:.55rem;color:var(--text-d);display:flex;align-items:center;gap:1px"><input type="checkbox" value="1" checked style="width:11px;height:11px">Tue</label>
+        <label style="font-size:.55rem;color:var(--text-d);display:flex;align-items:center;gap:1px"><input type="checkbox" value="2" checked style="width:11px;height:11px">Wed</label>
+        <label style="font-size:.55rem;color:var(--text-d);display:flex;align-items:center;gap:1px"><input type="checkbox" value="3" checked style="width:11px;height:11px">Thu</label>
+        <label style="font-size:.55rem;color:var(--text-d);display:flex;align-items:center;gap:1px"><input type="checkbox" value="4" checked style="width:11px;height:11px">Fri</label>
+        <label style="font-size:.55rem;color:var(--text-d);display:flex;align-items:center;gap:1px"><input type="checkbox" value="5" checked style="width:11px;height:11px">Sat</label>
+        <label style="font-size:.55rem;color:var(--text-d);display:flex;align-items:center;gap:1px"><input type="checkbox" value="6" checked style="width:11px;height:11px">Sun</label>
       </div>
-      <div style="display:flex;gap:6px">
-        <button onclick="addSchedule()" style="flex:1;background:var(--purple);border:none;color:#fff;padding:7px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.75rem">ADD SCHEDULE</button>
-      </div>
-      <div style="margin-top:6px;font-size:.55rem;color:var(--text-d)">Quick:
-        <span onclick="quickSchedule('tiktok','TikTok')" style="color:var(--cyan);cursor:pointer;margin:0 3px">TikTok</span>
-        <span onclick="quickSchedule('instagram','Instagram')" style="color:var(--pink);cursor:pointer;margin:0 3px">Instagram</span>
-        <span onclick="quickSchedule('youtube','YouTube')" style="color:var(--red);cursor:pointer;margin:0 3px">YouTube</span>
-        <span onclick="quickSchedule('snapchat','Snapchat')" style="color:var(--yellow);cursor:pointer;margin:0 3px">Snapchat</span>
-        <span onclick="quickSchedule('gaming','All Games')" style="color:var(--green);cursor:pointer;margin:0 3px">Games</span>
+      <button onclick="addSchedule()" style="width:100%;background:var(--purple);border:none;color:#fff;padding:7px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.75rem">ADD SCHEDULE</button>
+      <div style="margin-top:4px;font-size:.5rem;color:var(--text-d)">Quick:
+        <span onclick="quickSchedule('tiktok','TikTok')" style="color:var(--cyan);cursor:pointer;margin:0 2px">TikTok</span>
+        <span onclick="quickSchedule('instagram','Instagram')" style="color:var(--pink);cursor:pointer;margin:0 2px">Instagram</span>
+        <span onclick="quickSchedule('youtube','YouTube')" style="color:var(--red);cursor:pointer;margin:0 2px">YouTube</span>
+        <span onclick="quickSchedule('snapchat','Snapchat')" style="color:var(--yellow);cursor:pointer;margin:0 2px">Snapchat</span>
+        <span onclick="quickSchedule('gaming','Games')" style="color:var(--green);cursor:pointer;margin:0 2px">Games</span>
       </div>
     </div>
-    <div id="schedule-list"></div>
+    <div class="pb" id="schedule-list"></div>
   </div>
-  <div class="act-panel">
-    <div class="ph">Screen Time — <span id="st-device">select a device from Overview</span></div>
-    <div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap" id="st-device-btns"></div>
-    <div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:14px">
-      <div style="font-size:2rem;font-weight:700;font-family:var(--mono);color:var(--cyan)" id="st-total">0h 0m</div>
-      <div style="font-size:.7rem;color:var(--text-d)">total estimated<br>screen time today</div>
+
+  <!-- Right: Screen Time -->
+  <div class="panel">
+    <div class="ph">Screen Time — <span id="st-device">select device</span></div>
+    <div style="padding:8px 12px;border-bottom:1px solid var(--border);display:flex;gap:5px;flex-wrap:wrap" id="st-device-btns"></div>
+    <div style="padding:10px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px">
+      <div style="font-size:1.8rem;font-weight:700;font-family:var(--mono);color:var(--cyan)" id="st-total">0h 0m</div>
+      <div style="font-size:.65rem;color:var(--text-d)">total screen<br>time today</div>
     </div>
     <div class="pb" id="screentime-list"></div>
   </div>
@@ -728,7 +731,7 @@ function updDevList(devices){
     devMap[d.mac]=d;
     const ico=DEV_ICONS[d.device_type]||DEV_ICONS.unknown;
     h+=`<div class="di ${d.mac===selMac?'act':''}" onclick="selDev(&quot;${d.mac}&quot;)">
-      <div class="dr1"><span class="dn">${ico} ${d.name} <span onclick="event.stopPropagation();renameDevice('${d.mac}','${esc(d.name)}')" style="cursor:pointer;font-size:.55rem;color:var(--text-d);vertical-align:middle" title="Rename">\u{270F}</span></span><span class="ds ${d.online?'on':'off'}">${d.online?'online':'offline'}</span></div>
+      <div class="dr1"><span class="dn">${ico} ${d.name} <span onclick="event.stopPropagation();renameDevice('${d.mac}','${esc(d.name)}')" style="cursor:pointer;font-size:.5rem;color:var(--text-d);vertical-align:middle;border:1px solid var(--border);padding:1px 4px;border-radius:3px" title="Rename">edit</span></span><span class="ds ${d.online?'on':'off'}">${d.online?'online':'offline'}</span></div>
       <div class="dr2"><span>${d.ip}</span><span style="font-size:.6rem">${d.mac}</span></div>
       <div class="dr3">
         <div class="dm"><div class="l">Speed</div><div class="v">${d.tx_rate}M</div></div>
