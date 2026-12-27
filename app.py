@@ -201,6 +201,22 @@ def init_db():
             ('latency_ms', 300, 1);
     """)
     conn.commit()
+
+    # ── Migrations: add columns that may be missing on older DBs ──
+    migrations = [
+        ("devices", "custom_name", "TEXT DEFAULT ''"),
+        ("devices", "vendor", "TEXT DEFAULT ''"),
+        ("devices", "device_type", "TEXT DEFAULT 'unknown'"),
+        ("bandwidth", "power_saving", "INTEGER DEFAULT 0"),
+        ("dns_log", "query_type", "TEXT DEFAULT 'A'"),
+    ]
+    for table, col, col_type in migrations:
+        try:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {col_type}")
+            conn.commit()
+        except Exception:
+            pass  # column already exists
+
     conn.close()
 
 
