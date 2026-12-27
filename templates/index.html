@@ -677,7 +677,7 @@ function updDevList(devices){
     devMap[d.mac]=d;
     const ico=DEV_ICONS[d.device_type]||DEV_ICONS.unknown;
     h+=`<div class="di ${d.mac===selMac?'act':''}" onclick="selDev(&quot;${d.mac}&quot;)">
-      <div class="dr1"><span class="dn">${ico} ${d.name}</span><span class="ds ${d.online?'on':'off'}">${d.online?'online':'offline'}</span></div>
+      <div class="dr1"><span class="dn">${ico} ${d.name} <span onclick="event.stopPropagation();renameDevice('${d.mac}','${esc(d.name)}')" style="cursor:pointer;font-size:.55rem;color:var(--text-d);vertical-align:middle" title="Rename">\u{270F}</span></span><span class="ds ${d.online?'on':'off'}">${d.online?'online':'offline'}</span></div>
       <div class="dr2"><span>${d.ip}</span><span style="font-size:.6rem">${d.mac}</span></div>
       <div class="dr3">
         <div class="dm"><div class="l">Speed</div><div class="v">${d.tx_rate}M</div></div>
@@ -1199,6 +1199,31 @@ function isValidIP(ip){
   const parts=ip.split('.');
   if(parts.length!==4)return false;
   return parts.every(p=>{const n=parseInt(p);return!isNaN(n)&&n>=0&&n<=255&&String(n)===p});
+}
+
+/* ══ Device Rename ══ */
+async function renameDevice(mac,currentName){
+  // Use modal with input
+  const el=document.getElementById('modal-msg');
+  const oldHtml=el.innerHTML;
+  el.innerHTML=`<input id="rename-input" type="text" value="${currentName}" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-family:var(--mono);font-size:.85rem" maxlength="30">`;
+  document.getElementById('modal-title').textContent='Rename Device';
+  document.getElementById('modal-ok').textContent='Save';
+  document.getElementById('modal-ok').className='btn-warn';
+  document.getElementById('modal-bg').classList.add('show');
+  // Focus input
+  setTimeout(()=>{const inp=document.getElementById('rename-input');inp.focus();inp.select()},100);
+  const ok=await new Promise(r=>{_modalResolve=r});
+  if(!ok)return;
+  const newName=document.getElementById('rename-input').value.trim();
+  if(!newName){toast('Name cannot be empty','error');return}
+  if(newName.length>30){toast('Name too long (max 30)','error');return}
+  try{
+    const res=await fetch('/api/device/rename',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mac,name:newName})});
+    const d=await res.json();
+    if(d.ok){toast(`Renamed to "${newName}"`,'success');refresh()}
+    else{toast(d.error||'Failed','error')}
+  }catch(e){toast('Failed: '+e.message,'error')}
 }
 
 /* ══ Diagnostics ══ */

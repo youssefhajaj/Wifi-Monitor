@@ -128,6 +128,7 @@ def init_db():
             ip TEXT,
             vendor TEXT DEFAULT '',
             device_type TEXT DEFAULT 'unknown',
+            custom_name TEXT DEFAULT '',
             first_seen TEXT,
             last_seen TEXT
         );
@@ -852,9 +853,17 @@ def api_overview():
             (d["ip"], today),
         ).fetchone()
 
+        custom = ""
+        try:
+            custom = d["custom_name"] or ""
+        except (IndexError, KeyError):
+            pass
+        display_name = custom if custom else d["name"]
         device_list.append({
             "mac": d["mac"],
-            "name": d["name"],
+            "name": display_name,
+            "original_name": d["name"],
+            "custom_name": custom,
             "ip": d["ip"],
             "vendor": d["vendor"],
             "device_type": d["device_type"],
@@ -2048,6 +2057,38 @@ def api_diagnostics():
         },
         "uptime": uptime,
     })
+
+
+# ── Device Naming API ───────────────────────────────────────────────────────
+@app.route("/api/device/rename", methods=["POST"])
+def api_device_rename():
+    data = request.json or {}
+    mac = data.get("mac", "").strip().lower()
+    new_name = data.get("name", "").strip()
+    if not mac:
+        return jsonify({"error": "MAC address required"}), 400
+    if not new_name:
+        return jsonify({"error": "Name required"}), 400
+    if len(new_name) > 30:
+        return jsonify({"error": "Name too long (max 30 chars)"}), 400
+    conn = get_db()
+    conn.execute("UPDATE devices SET custom_name=? WHERE mac=?", (new_name, mac))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/device/rename", methods=["DELETE"])
+def api_device_rename_reset():
+    data = request.json or {}
+    mac = data.get("mac", "").strip().lower()
+    if not mac:
+        return jsonify({"error": "MAC address required"}), 400
+    conn = get_db()
+    conn.execute("UPDATE devices SET custom_name='' WHERE mac=?", (mac,))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True})
 
 
 # ── Settings API ────────────────────────────────────────────────────────────
