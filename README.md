@@ -397,6 +397,15 @@ sudo launchctl load /Library/LaunchDaemons/com.wifimonitor.plist
 | Disconnect | Temporarily disconnect (device auto-reconnects) |
 | Allow | Unblock a kicked device |
 
+**Network Interceptor Toggle** — Found in **Dashboard Settings** at the bottom-right of the Router tab. This toggle controls the ARP spoof + TLS SNI capture engine that routes all network traffic through your Mac for deep app detection.
+
+| State | What Happens |
+|-------|-------------|
+| **ON** | Your Mac acts as the network gateway — all device traffic flows through it, enabling full app detection (Instagram, TikTok, WhatsApp, etc.) even when apps use encrypted DNS |
+| **OFF** | Normal network routing is restored — devices connect directly to the router. App detection falls back to DNS-only mode. Recommended when not actively monitoring, as interception can slow down the network (especially after sleep/wake cycles) |
+
+The setting persists across restarts — if you turn it off, it stays off until you re-enable it from the dashboard.
+
 ### Diagnostics Tab
 > Network health check and optimization.
 
@@ -500,6 +509,12 @@ All endpoints require authentication (session cookie from `/login`).
 | GET/POST | `/api/schedules` | List or add scheduled blocks |
 | DELETE | `/api/schedules/<id>` | Remove a schedule |
 | POST | `/api/device/rename` | Rename a device |
+
+### Interceptor
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/interceptor/status` | Check if interceptor is active |
+| POST | `/api/interceptor/toggle` | Start or stop the interceptor (`{"enable": true/false}`) |
 
 ### Router
 | Method | Endpoint | Description |
