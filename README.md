@@ -267,13 +267,13 @@ hacker-style interface.
 
 ```mermaid
 graph LR
-    A[📱 Devices] -->|DNS queries| B[🔤 DNS Proxy]
-    A -->|HTTPS traffic| C[🔍 SNI Sniffer]
-    D[🌐 Router] -->|Device info| E[📡 Router Scraper]
-    B --> F[(🗄️ SQLite DB)]
+    A[Devices] -->|DNS queries| B[DNS Proxy]
+    A -->|HTTPS traffic| C[SNI Sniffer]
+    D[Router] -->|Device info| E[Router Scraper]
+    B --> F[(SQLite DB)]
     C --> F
     E --> F
-    F --> G[📊 Dashboard]
+    F --> G[Dashboard]
     
     style A fill:#1a1a2e,stroke:#00f0ff,color:#fff
     style B fill:#1a1a2e,stroke:#ff9f1a,color:#fff
@@ -327,8 +327,8 @@ This catches all **plain-text DNS** queries. But modern apps like Instagram and 
 
 ```mermaid
 graph LR
-    subgraph "Normal Traffic Flow"
-        P1[📱 Phone] -->|direct| R1[🌐 Router] -->|direct| I1[☁️ Internet]
+    subgraph Normal Traffic Flow
+        P1[Phone] -->|direct| R1[Router] -->|direct| I1[Internet]
     end
     
     style P1 fill:#1a1a2e,stroke:#ff3355,color:#fff
@@ -338,9 +338,9 @@ graph LR
 
 ```mermaid
 graph LR
-    subgraph "With NetSight Interception"
-        P2[📱 Phone] -->|spoofed| N[💻 NetSight] -->|forwards| R2[🌐 Router] --> I2[☁️ Internet]
-        N -->|reads SNI| DB[(🗄️ Logs)]
+    subgraph With NetSight Interception
+        P2[Phone] -->|spoofed| N[NetSight] -->|forwards| R2[Router] --> I2[Internet]
+        N -->|reads SNI| DB[(Logs)]
     end
     
     style P2 fill:#1a1a2e,stroke:#00ff88,color:#fff
@@ -399,21 +399,21 @@ When a domain like `scontent-mrs2-2.cdninstagram.com` is detected (via DNS or SN
 
 ```mermaid
 graph TB
-    subgraph "🖥️ Frontend"
-        JS[⚡ Vanilla JS] --> CJ[📊 Chart.js 4]
+    subgraph Frontend
+        JS[Vanilla JS] --> CJ[Chart.js 4]
     end
     
-    subgraph "🐍 Backend"
-        FL[🌐 Flask 3.0] --> DB[(🗄️ SQLite)]
-        FL --> AUTH[🔐 SHA-256 Auth]
+    subgraph Backend
+        FL[Flask 3.0] --> DB[(SQLite)]
+        FL --> AUTH[SHA-256 Auth]
     end
     
-    subgraph "📡 Network Layer"
-        SC[🔍 Scapy] --> ARP[📡 ARP Spoof]
-        SC --> SNI[🔤 SNI Extract]
-        DNS[📨 dnslib] --> PROXY[🛡️ DNS Proxy]
-        RS[🔧 Requests + BS4] --> ROUTER[🌐 Router Scrape]
-        PF[🛡️ macOS pf] --> NAT[🔄 NAT Rules]
+    subgraph Network Layer
+        SC[Scapy] --> ARP[ARP Spoof]
+        SC --> SNI[SNI Extract]
+        DNS[dnslib] --> PROXY[DNS Proxy]
+        RS[Requests + BS4] --> ROUTER[Router Scrape]
+        PF[macOS pf] --> NAT[NAT Rules]
     end
     
     JS --> FL
