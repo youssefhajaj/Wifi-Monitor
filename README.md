@@ -32,17 +32,18 @@
 
 ## Table of Contents
 
-- [Features](#-features)
-- [Screenshots](#-screenshots)
-- [How It Works](#-how-it-works)
-- [Tech Stack](#-tech-stack)
-- [Installation](#-installation)
-- [Usage Guide](#-usage-guide)
-- [Project Structure](#-project-structure)
-- [API Reference](#-api-reference)
-- [Security](#-security)
-- [Contributing](#-contributing)
-- [Author](#-author)
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [How It Works](#how-it-works)
+- [Tech Stack](#tech-stack)
+- [Installation](#installation)
+- [Usage Guide](#usage-guide)
+- [Project Structure](#project-structure)
+- [API Reference](#api-reference)
+- [Security](#security)
+- [Supported Routers](#supported-routers)
+- [Contributing](#contributing)
+- [Author](#author)
 
 <br>
 
