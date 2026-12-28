@@ -136,73 +136,120 @@ hacker-style interface.
 > [!TIP]
 > Click any screenshot to view it full-size.
 
-<details>
-<summary>&nbsp;🖼️&nbsp;&nbsp;<b>Expand all screenshots</b></summary>
-
 <br>
+
+<div align="center">
 
 #### 🔐 Login Page
 > Clean, secure login with optional router credential update when switching WiFi networks.
 
-<img src="screenshots/login.png" width="500" alt="Login">
+<img src="screenshots/login.png" width="600" alt="Login">
 
-<br><br>
+</div>
+
+<br>
+
+---
+
+<div align="center">
 
 #### 📊 Overview Dashboard
 > Real-time view of all connected devices, bandwidth charts, app activity detection, and live DNS feed.
 
 <img src="screenshots/overview.png" width="100%" alt="Overview">
 
-<br><br>
+</div>
+
+<br>
+
+---
+
+<div align="center">
 
 #### 📱 App Activity
 > See what every device is doing — Instagram, YouTube, Netflix, WhatsApp — classified by category with usage stats.
 
 <img src="screenshots/app-activity.png" width="100%" alt="App Activity">
 
-<br><br>
+</div>
+
+<br>
+
+---
+
+<div align="center">
 
 #### 🧠 DNS Intelligence
 > Top queried domains across all devices, with service classification and recent query timeline.
 
 <img src="screenshots/dns-intelligence.png" width="100%" alt="DNS Intelligence">
 
-<br><br>
+</div>
+
+<br>
+
+---
+
+<div align="center">
 
 #### 🛡️ Control Panel
 > Three-panel layout: instant app blocking, scheduled blocking (bedtime mode), and per-device screen time tracking.
 
 <img src="screenshots/control-panel.png" width="100%" alt="Control Panel">
 
-<br><br>
+</div>
+
+<br>
+
+---
+
+<div align="center">
 
 #### 📈 Reports
 > 7-day usage history, hourly activity breakdown, connection history heatmap, and CSV data export.
 
 <img src="screenshots/reports.png" width="100%" alt="Reports">
 
-<br><br>
+</div>
+
+<br>
+
+---
+
+<div align="center">
 
 #### 🔧 Router Control
 > Full router management: change SSID, password, channel, hide network, reboot, kick/disconnect devices.
 
 <img src="screenshots/router.png" width="100%" alt="Router">
 
-<br><br>
+</div>
+
+<br>
+
+---
+
+<div align="center">
 
 #### 🩺 Diagnostics
 > Network health score, channel congestion analysis, nearby WiFi scan, speed test, and top bandwidth users.
 
 <img src="screenshots/diagnostics.png" width="100%" alt="Diagnostics">
 
-<br><br>
+</div>
+
+<br>
+
+---
+
+<div align="center">
 
 #### 🌐 DNS Control & Parental
 > Switch DNS providers, enable parental control (blocks adult content), or set custom DNS — with auto router reboot.
 
 <img src="screenshots/dns-control.png" width="100%" alt="DNS Control">
 
-</details>
+</div>
 
 <br>
 
@@ -215,6 +262,27 @@ hacker-style interface.
 > [!NOTE]
 > NetSight combines **four detection methods** to give you complete visibility over your network.
 > Each layer catches what the others miss.
+
+<br>
+
+```mermaid
+graph LR
+    A[📱 Devices] -->|DNS queries| B[🔤 DNS Proxy]
+    A -->|HTTPS traffic| C[🔍 SNI Sniffer]
+    D[🌐 Router] -->|Device info| E[📡 Router Scraper]
+    B --> F[(🗄️ SQLite DB)]
+    C --> F
+    E --> F
+    F --> G[📊 Dashboard]
+    
+    style A fill:#1a1a2e,stroke:#00f0ff,color:#fff
+    style B fill:#1a1a2e,stroke:#ff9f1a,color:#fff
+    style C fill:#1a1a2e,stroke:#00ff88,color:#fff
+    style D fill:#1a1a2e,stroke:#a855f7,color:#fff
+    style E fill:#1a1a2e,stroke:#a855f7,color:#fff
+    style F fill:#1a1a2e,stroke:#3b82f6,color:#fff
+    style G fill:#1a1a2e,stroke:#00f0ff,color:#fff
+```
 
 <br>
 
@@ -257,12 +325,29 @@ This catches all **plain-text DNS** queries. But modern apps like Instagram and 
 > This is the key feature that separates NetSight from basic DNS monitors.
 > It catches **every** app — even those using encrypted DNS.
 
-```diff
-  Normal traffic flow:
--   Phone ──► Router ──► Internet
+```mermaid
+graph LR
+    subgraph "Normal Traffic Flow"
+        P1[📱 Phone] -->|direct| R1[🌐 Router] -->|direct| I1[☁️ Internet]
+    end
+    
+    style P1 fill:#1a1a2e,stroke:#ff3355,color:#fff
+    style R1 fill:#1a1a2e,stroke:#ff3355,color:#fff
+    style I1 fill:#1a1a2e,stroke:#ff3355,color:#fff
+```
 
-  With NetSight interception:
-+   Phone ──► NetSight (reads SNI) ──► Router ──► Internet
+```mermaid
+graph LR
+    subgraph "With NetSight Interception"
+        P2[📱 Phone] -->|spoofed| N[💻 NetSight] -->|forwards| R2[🌐 Router] --> I2[☁️ Internet]
+        N -->|reads SNI| DB[(🗄️ Logs)]
+    end
+    
+    style P2 fill:#1a1a2e,stroke:#00ff88,color:#fff
+    style N fill:#1a1a2e,stroke:#00f0ff,color:#fff
+    style R2 fill:#1a1a2e,stroke:#00ff88,color:#fff
+    style I2 fill:#1a1a2e,stroke:#00ff88,color:#fff
+    style DB fill:#1a1a2e,stroke:#ff9f1a,color:#fff
 ```
 
 Every HTTPS connection starts with a **TLS ClientHello** message that contains the **Server Name Indication (SNI)** — the domain being connected to, in plain text. NetSight uses ARP spoofing to position itself between devices and the router, then extracts the SNI from every connection.
@@ -311,6 +396,47 @@ When a domain like `scontent-mrs2-2.cdninstagram.com` is detected (via DNS or SN
 <br>
 
 ## 🧱 Tech Stack
+
+```mermaid
+graph TB
+    subgraph "🖥️ Frontend"
+        JS[⚡ Vanilla JS] --> CJ[📊 Chart.js 4]
+    end
+    
+    subgraph "🐍 Backend"
+        FL[🌐 Flask 3.0] --> DB[(🗄️ SQLite)]
+        FL --> AUTH[🔐 SHA-256 Auth]
+    end
+    
+    subgraph "📡 Network Layer"
+        SC[🔍 Scapy] --> ARP[📡 ARP Spoof]
+        SC --> SNI[🔤 SNI Extract]
+        DNS[📨 dnslib] --> PROXY[🛡️ DNS Proxy]
+        RS[🔧 Requests + BS4] --> ROUTER[🌐 Router Scrape]
+        PF[🛡️ macOS pf] --> NAT[🔄 NAT Rules]
+    end
+    
+    JS --> FL
+    ARP --> DB
+    SNI --> DB
+    PROXY --> DB
+    ROUTER --> DB
+    
+    style JS fill:#1a1a2e,stroke:#F7DF1E,color:#fff
+    style CJ fill:#1a1a2e,stroke:#FF6384,color:#fff
+    style FL fill:#1a1a2e,stroke:#000,color:#fff
+    style DB fill:#1a1a2e,stroke:#003B57,color:#fff
+    style AUTH fill:#1a1a2e,stroke:#ff9f1a,color:#fff
+    style SC fill:#1a1a2e,stroke:#00C853,color:#fff
+    style ARP fill:#1a1a2e,stroke:#00f0ff,color:#fff
+    style SNI fill:#1a1a2e,stroke:#00ff88,color:#fff
+    style DNS fill:#1a1a2e,stroke:#a855f7,color:#fff
+    style PROXY fill:#1a1a2e,stroke:#a855f7,color:#fff
+    style RS fill:#1a1a2e,stroke:#3b82f6,color:#fff
+    style ROUTER fill:#1a1a2e,stroke:#3b82f6,color:#fff
+    style PF fill:#1a1a2e,stroke:#ff3355,color:#fff
+    style NAT fill:#1a1a2e,stroke:#ff3355,color:#fff
+```
 
 | Layer | Technology | Purpose |
 |:------|:-----------|:--------|
@@ -392,18 +518,25 @@ sudo launchctl load /Library/LaunchDaemons/com.wifimonitor.plist
 
 <br>
 
-### `OVERVIEW` — Your Command Center
+<table>
+<tr>
+<td width="50%">
+
+### `OVERVIEW`
+#### Your Command Center
 
 > See all connected devices, their bandwidth usage, and what apps they're running.
 
 - **Device list** (left): Click any device to see its bandwidth graph and app activity
 - **Bandwidth chart** (center): Real-time download/upload per device
 - **Live feed** (right): Every DNS query and TLS connection in real-time
-- **Edit button**: Click `edit` next to any device name to rename it (e.g., "Samsung" → "Living Room TV")
+- **Edit button**: Click `edit` next to any device name to rename it
 
-<br>
+</td>
+<td width="50%">
 
-### `APP ACTIVITY` — Global App View
+### `APP ACTIVITY`
+#### Global App View
 
 > See what every device is doing — classified by category.
 
@@ -411,37 +544,62 @@ sudo launchctl load /Library/LaunchDaemons/com.wifimonitor.plist
 - Category breakdown chart (Social Media, Streaming, Messaging, etc.)
 - Per-device app usage with query counts
 
-<br>
+</td>
+</tr>
+<tr>
+<td width="50%">
 
-### `DNS INTELLIGENCE` — Domain Deep Dive
+### `DNS INTELLIGENCE`
+#### Domain Deep Dive
 
 > Every DNS query on your network, classified and searchable.
 
 - **Top domains**: Most queried domains with hit count and service classification
 - **Recent queries**: Real-time feed with device name, service icon, and domain
 
-<br>
+</td>
+<td width="50%">
 
-### `CONTROL PANEL` — Block, Schedule, Monitor
+### `CONTROL PANEL`
+#### Block, Schedule, Monitor
 
 > Block apps, schedule restrictions, and track screen time.
 
-| Section | What It Does |
-|:--------|:------------|
-| 🚫 **Block Apps** | Instantly block any domain/app. Quick-block buttons for TikTok, Instagram, etc. |
-| ⏰ **Scheduled Blocking** | Select multiple apps, set time window (e.g., 22:00-08:00), pick days. Auto-enforced. |
-| ⏱️ **Screen Time** | Click a device to see per-app usage in hours/minutes/seconds with session tracking. |
+- 🚫 **Block Apps** — Instantly block any domain/app
+- ⏰ **Scheduled Blocking** — Bedtime mode with multi-app select
+- ⏱️ **Screen Time** — Per-app usage tracking with sessions
 
-<br>
+</td>
+</tr>
+<tr>
+<td width="50%">
 
-### `REPORTS` — Historical Data & Exports
+### `REPORTS`
+#### Historical Data & Exports
 
 > 7 days of data, visualized and downloadable.
 
 - **7-day chart**: DNS queries per day with top apps
-- **Hourly breakdown**: Click a device to see hour-by-hour activity
-- **Connection history**: Heatmap showing when each device was online over 7 days
-- **CSV Export**: Download devices, bandwidth, or DNS data as CSV files
+- **Hourly breakdown**: Click a device for hour-by-hour activity
+- **Connection history**: 7-day online/offline heatmap
+- **CSV Export**: Download devices, bandwidth, or DNS data
+
+</td>
+<td width="50%">
+
+### `DIAGNOSTICS`
+#### Network Health
+
+> Auto-diagnosis, speed tests, and channel optimization.
+
+- **Health score** (0-100): Latency, packet loss, channel congestion
+- **Speed test**: Download/upload via Cloudflare
+- **Channel analysis**: Best channel recommendation
+- **Top users**: Biggest bandwidth consumers
+
+</td>
+</tr>
+</table>
 
 <br>
 
@@ -470,17 +628,6 @@ sudo launchctl load /Library/LaunchDaemons/com.wifimonitor.plist
 > | **⚫ OFF** | Normal routing restored — devices connect directly to the router. App detection falls back to DNS-only. **Recommended when not actively monitoring** |
 >
 > The setting persists across restarts.
-
-<br>
-
-### `DIAGNOSTICS` — Network Health
-
-> Auto-diagnosis, speed tests, and channel optimization.
-
-- **Health score** (0-100): Auto-diagnosis of latency, packet loss, channel congestion
-- **Speed test**: Download/upload speed measurement via Cloudflare
-- **Channel analysis**: See competing networks, channel scores, and best channel recommendation
-- **Top users**: Who's consuming the most bandwidth today
 
 <br>
 
