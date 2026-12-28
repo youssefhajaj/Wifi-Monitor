@@ -29,6 +29,10 @@ INTERFACE = "en0"
 MY_IP = None  # auto-detected
 MY_MAC = None  # auto-detected
 
+# Global state for stop/start control
+_active = threading.Event()
+_cleanup_fn = None  # set by start_arp_spoofer for stop_interceptor to call
+
 
 def _get_gateway_ip():
     """Read gateway IP from config, fallback to 192.168.1.1."""
@@ -197,6 +201,8 @@ def log_sni(client_ip, domain):
 
 def packet_handler(pkt):
     """Process captured packets to extract TLS SNI."""
+    if not _active.is_set():
+        return
     try:
         if not pkt.haslayer(IP) or not pkt.haslayer(TCP) or not pkt.haslayer(Raw):
             return
@@ -282,9 +288,7 @@ pass all
     print("[ARP Spoofer] NAT + IP forwarding enabled")
 
     def _spoof_loop():
-        known_targets = {}  # ip -> mac
-
-        while True:
+        while _active.is_set():
             try:
                 # Discover devices via DHCP table (from our DB)
                 try:
@@ -325,6 +329,11 @@ pass all
                 print(f"[ARP Spoofer] Error: {e}")
 
             time.sleep(3)  # Re-spoof every 3 seconds
+        # Loop ended — run cleanup
+        _cleanup()
+
+    # Shared dict so cleanup can see the targets discovered by _spoof_loop
+    known_targets = {}
 
     # Cleanup handler
     def _cleanup():
@@ -335,11 +344,14 @@ pass all
                 arp_restore(_get_gateway_ip(), gateway_mac, target_ip, target_mac)
             except Exception:
                 pass
+        subprocess.run(["pfctl", "-d"], capture_output=True)  # disable NAT
         subprocess.run(["sysctl", "-w", "net.inet.ip.forwarding=0"], capture_output=True)
         print("[ARP Spoofer] ARP tables restored")
 
+    global _cleanup_fn
+    _cleanup_fn = _cleanup
+
     import atexit
-    known_targets = {}
     atexit.register(_cleanup)
 
     t = threading.Thread(target=_spoof_loop, daemon=True)
@@ -348,8 +360,34 @@ pass all
 
 def start_interceptor():
     """Start the full interception pipeline: ARP spoof + SNI sniffer."""
+    if _active.is_set():
+        print("[Interceptor] Already running")
+        return
+    _active.set()
     print("[Interceptor] Starting network traffic interception...")
     start_arp_spoofer()
     time.sleep(2)  # Let ARP spoof establish
     start_sni_sniffer()
     print("[Interceptor] Full interception active — capturing ALL app traffic")
+
+
+def stop_interceptor():
+    """Stop interception: clear the flag so threads exit, cleanup restores ARP/NAT."""
+    if not _active.is_set():
+        print("[Interceptor] Already stopped")
+        return
+    _active.clear()
+    print("[Interceptor] Stopping — restoring network...")
+    # The spoof loop will call _cleanup when it sees the flag cleared.
+    # But if it's sleeping, wait a bit and force cleanup.
+    time.sleep(4)
+    if _cleanup_fn:
+        try:
+            _cleanup_fn()
+        except Exception:
+            pass
+    print("[Interceptor] Stopped")
+
+
+def is_interceptor_active():
+    return _active.is_set()

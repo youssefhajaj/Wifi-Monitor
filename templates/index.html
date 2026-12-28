@@ -185,6 +185,10 @@ button:hover{filter:brightness(1.2)}
 @media(max-width:1200px){.ov-grid{grid-template-columns:280px 1fr 250px}}
 @media(max-width:900px){.ov-grid,.act-grid{grid-template-columns:1fr}
   .panel,.act-panel{border-right:none;border-bottom:1px solid var(--border);max-height:400px}}
+
+/* Interceptor toggle switch */
+#interceptor-toggle:checked + span{background:var(--green);box-shadow:0 0 8px rgba(0,255,136,.3)}
+#interceptor-toggle:checked + span + #interceptor-knob{transform:translateX(22px);background:#fff}
 </style>
 </head>
 <body>
@@ -456,6 +460,21 @@ button:hover{filter:brightness(1.2)}
     <div class="pb" id="router-info" style="padding:14px"></div>
     <div class="ph" style="color:var(--orange)">Dashboard Settings</div>
     <div style="padding:14px">
+      <!-- Interceptor Toggle -->
+      <div style="margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border)">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div>
+            <div class="st-l" style="margin-bottom:2px">Network Interceptor</div>
+            <div style="font-size:.68rem;color:var(--text-d);font-family:var(--mono)">ARP spoof + SNI capture — routes all traffic through this Mac</div>
+          </div>
+          <label style="position:relative;display:inline-block;width:48px;height:26px;flex-shrink:0;margin-left:12px">
+            <input type="checkbox" id="interceptor-toggle" onchange="toggleInterceptor(this.checked)" style="opacity:0;width:0;height:0">
+            <span style="position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:var(--border);border-radius:26px;transition:.3s"></span>
+            <span id="interceptor-knob" style="position:absolute;content:'';height:20px;width:20px;left:3px;bottom:3px;background:var(--text-d);border-radius:50%;transition:.3s"></span>
+          </label>
+        </div>
+        <div id="interceptor-status" style="margin-top:6px;font-size:.65rem;font-family:var(--mono);color:var(--text-d)"></div>
+      </div>
       <div class="st-l" style="margin-bottom:4px">Change Dashboard Password</div>
       <div style="display:flex;gap:6px">
         <input id="new-dash-pass" type="password" placeholder="New dashboard password" style="flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-family:var(--mono);font-size:.8rem">
@@ -1673,6 +1692,42 @@ async function disconnectDevice(mac,name){
   }catch(e){msgEl.style.color='var(--red)';msgEl.textContent='Failed: '+e.message}
 }
 
+/* ══ Interceptor toggle ══ */
+async function loadInterceptorStatus(){
+  try{
+    const res=await fetch('/api/interceptor/status');
+    const d=await res.json();
+    const toggle=document.getElementById('interceptor-toggle');
+    const status=document.getElementById('interceptor-status');
+    toggle.checked=d.active;
+    status.textContent=d.active?'● Active — all network traffic routed through this Mac':'○ Inactive — normal network routing';
+    status.style.color=d.active?'var(--green)':'var(--text-d)';
+  }catch(e){}
+}
+async function toggleInterceptor(enable){
+  const status=document.getElementById('interceptor-status');
+  status.textContent=enable?'Starting interceptor...':'Stopping interceptor...';
+  status.style.color='var(--cyan)';
+  try{
+    const res=await fetch('/api/interceptor/toggle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enable})});
+    const d=await res.json();
+    if(d.ok){
+      status.textContent=d.msg;
+      status.style.color=enable?'var(--green)':'var(--orange)';
+      // Re-check actual status after a few seconds
+      setTimeout(loadInterceptorStatus,enable?5000:6000);
+    }else{
+      status.textContent='Error: '+(d.msg||'failed');
+      status.style.color='var(--red)';
+      document.getElementById('interceptor-toggle').checked=!enable;
+    }
+  }catch(e){
+    status.textContent='Failed: '+e.message;
+    status.style.color='var(--red)';
+    document.getElementById('interceptor-toggle').checked=!enable;
+  }
+}
+
 /* ══ Dashboard settings ══ */
 async function changeDashPass(){
   const p=document.getElementById('new-dash-pass').value;
@@ -1734,7 +1789,7 @@ function checkDeviceChanges(devices){
 // Auto-enable if previously enabled
 if(localStorage.getItem('netsight_notif')==='1'&&Notification.permission==='granted')notifEnabled=true;
 
-refresh();tick();
+refresh();tick();loadInterceptorStatus();
 setInterval(refresh,10000);
 setInterval(tick,1000);
 </script>

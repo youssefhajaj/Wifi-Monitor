@@ -2461,6 +2461,41 @@ def api_change_dashboard_pass():
     return jsonify({"ok": True})
 
 
+@app.route("/api/interceptor/status")
+@api_auth_required
+def api_interceptor_status():
+    try:
+        from interceptor import is_interceptor_active
+        return jsonify({"active": is_interceptor_active()})
+    except Exception:
+        return jsonify({"active": False})
+
+
+@app.route("/api/interceptor/toggle", methods=["POST"])
+@api_auth_required
+def api_interceptor_toggle():
+    data = request.json or {}
+    enable = data.get("enable", False)
+    try:
+        # Persist setting so it survives restarts
+        cfg = load_config()
+        if cfg:
+            cfg["interceptor_enabled"] = enable
+            save_config(cfg)
+
+        if enable:
+            from interceptor import start_interceptor, is_interceptor_active
+            if not is_interceptor_active():
+                threading.Thread(target=start_interceptor, daemon=True).start()
+            return jsonify({"ok": True, "active": True, "msg": "Interceptor starting..."})
+        else:
+            from interceptor import stop_interceptor
+            threading.Thread(target=stop_interceptor, daemon=True).start()
+            return jsonify({"ok": True, "active": False, "msg": "Interceptor stopping..."})
+    except Exception as e:
+        return jsonify({"ok": False, "msg": str(e)}), 500
+
+
 @app.route("/api/settings/router-credentials", methods=["POST"])
 def api_change_router_creds():
     data = request.json or {}
@@ -2540,15 +2575,19 @@ if __name__ == "__main__":
         start_ping_monitor()
         start_scheduler()
         # Start network interception (ARP spoof + TLS SNI capture)
-        try:
-            from interceptor import start_interceptor
-            start_interceptor()
-        except Exception as e:
-            print(f"[Interceptor] Failed to start: {e}")
+        # Only auto-start if not explicitly disabled in config
+        if cfg.get("interceptor_enabled", True):
             try:
-                start_dns_interceptor()
-            except Exception:
-                pass
+                from interceptor import start_interceptor
+                start_interceptor()
+            except Exception as e:
+                print(f"[Interceptor] Failed to start: {e}")
+                try:
+                    start_dns_interceptor()
+                except Exception:
+                    pass
+        else:
+            print("[Interceptor] Disabled in config — skipping")
     else:
         app.secret_key = secrets.token_hex(32)
         print("[Setup] No config found — visit http://localhost:5555/setup to configure")
