@@ -265,23 +265,21 @@ hacker-style interface.
 
 <br>
 
-```mermaid
-graph LR
-    A[Devices] -->|DNS queries| B[DNS Proxy]
-    A -->|HTTPS traffic| C[SNI Sniffer]
-    D[Router] -->|Device info| E[Router Scraper]
-    B --> F[(SQLite DB)]
-    C --> F
-    E --> F
-    F --> G[Dashboard]
-    
-    style A fill:#1a1a2e,stroke:#00f0ff,color:#fff
-    style B fill:#1a1a2e,stroke:#ff9f1a,color:#fff
-    style C fill:#1a1a2e,stroke:#00ff88,color:#fff
-    style D fill:#1a1a2e,stroke:#a855f7,color:#fff
-    style E fill:#1a1a2e,stroke:#a855f7,color:#fff
-    style F fill:#1a1a2e,stroke:#3b82f6,color:#fff
-    style G fill:#1a1a2e,stroke:#00f0ff,color:#fff
+```
+                    ┌─────────────────────────────────────────────┐
+                    │              DETECTION PIPELINE             │
+                    └─────────────────────────────────────────────┘
+
+    ┌──────────┐     ┌──────────────┐
+    │ Devices  │────►│  DNS Proxy   │──────┐
+    │ (phones, │     └──────────────┘      │     ┌────────────┐     ┌───────────┐
+    │  tablets,│     ┌──────────────┐      ├────►│  SQLite DB │────►│ Dashboard │
+    │  PCs)    │────►│ SNI Sniffer  │──────┘     └────────────┘     └───────────┘
+    └──────────┘     └──────────────┘                   ▲
+                                                        │
+    ┌──────────┐     ┌──────────────┐                   │
+    │  Router  │────►│Router Scraper│───────────────────┘
+    └──────────┘     └──────────────┘
 ```
 
 <br>
@@ -325,29 +323,14 @@ This catches all **plain-text DNS** queries. But modern apps like Instagram and 
 > This is the key feature that separates NetSight from basic DNS monitors.
 > It catches **every** app — even those using encrypted DNS.
 
-```mermaid
-graph LR
-    subgraph Normal Traffic Flow
-        P1[Phone] -->|direct| R1[Router] -->|direct| I1[Internet]
-    end
-    
-    style P1 fill:#1a1a2e,stroke:#ff3355,color:#fff
-    style R1 fill:#1a1a2e,stroke:#ff3355,color:#fff
-    style I1 fill:#1a1a2e,stroke:#ff3355,color:#fff
-```
+```diff
+  Normal traffic flow:
+-   Phone ──► Router ──► Internet
 
-```mermaid
-graph LR
-    subgraph With NetSight Interception
-        P2[Phone] -->|spoofed| N[NetSight] -->|forwards| R2[Router] --> I2[Internet]
-        N -->|reads SNI| DB[(Logs)]
-    end
-    
-    style P2 fill:#1a1a2e,stroke:#00ff88,color:#fff
-    style N fill:#1a1a2e,stroke:#00f0ff,color:#fff
-    style R2 fill:#1a1a2e,stroke:#00ff88,color:#fff
-    style I2 fill:#1a1a2e,stroke:#00ff88,color:#fff
-    style DB fill:#1a1a2e,stroke:#ff9f1a,color:#fff
+  With NetSight interception:
++   Phone ──► NetSight (reads SNI) ──► Router ──► Internet
++                 │
++                 └──► Logs domain to DB
 ```
 
 Every HTTPS connection starts with a **TLS ClientHello** message that contains the **Server Name Indication (SNI)** — the domain being connected to, in plain text. NetSight uses ARP spoofing to position itself between devices and the router, then extracts the SNI from every connection.
@@ -397,45 +380,18 @@ When a domain like `scontent-mrs2-2.cdninstagram.com` is detected (via DNS or SN
 
 ## 🧱 Tech Stack
 
-```mermaid
-graph TB
-    subgraph Frontend
-        JS[Vanilla JS] --> CJ[Chart.js 4]
-    end
-    
-    subgraph Backend
-        FL[Flask 3.0] --> DB[(SQLite)]
-        FL --> AUTH[SHA-256 Auth]
-    end
-    
-    subgraph Network Layer
-        SC[Scapy] --> ARP[ARP Spoof]
-        SC --> SNI[SNI Extract]
-        DNS[dnslib] --> PROXY[DNS Proxy]
-        RS[Requests + BS4] --> ROUTER[Router Scrape]
-        PF[macOS pf] --> NAT[NAT Rules]
-    end
-    
-    JS --> FL
-    ARP --> DB
-    SNI --> DB
-    PROXY --> DB
-    ROUTER --> DB
-    
-    style JS fill:#1a1a2e,stroke:#F7DF1E,color:#fff
-    style CJ fill:#1a1a2e,stroke:#FF6384,color:#fff
-    style FL fill:#1a1a2e,stroke:#000,color:#fff
-    style DB fill:#1a1a2e,stroke:#003B57,color:#fff
-    style AUTH fill:#1a1a2e,stroke:#ff9f1a,color:#fff
-    style SC fill:#1a1a2e,stroke:#00C853,color:#fff
-    style ARP fill:#1a1a2e,stroke:#00f0ff,color:#fff
-    style SNI fill:#1a1a2e,stroke:#00ff88,color:#fff
-    style DNS fill:#1a1a2e,stroke:#a855f7,color:#fff
-    style PROXY fill:#1a1a2e,stroke:#a855f7,color:#fff
-    style RS fill:#1a1a2e,stroke:#3b82f6,color:#fff
-    style ROUTER fill:#1a1a2e,stroke:#3b82f6,color:#fff
-    style PF fill:#1a1a2e,stroke:#ff3355,color:#fff
-    style NAT fill:#1a1a2e,stroke:#ff3355,color:#fff
+```
+    ┌─────────────────────────────────────────────────────────┐
+    │                    ARCHITECTURE                         │
+    │                                                         │
+    │   Frontend          Backend           Network Layer     │
+    │  ┌──────────┐    ┌───────────┐    ┌────────────────┐   │
+    │  │Vanilla JS│───►│ Flask 3.0 │    │ Scapy          │   │
+    │  │Chart.js 4│    │ SHA-256   │◄───│ dnslib         │   │
+    │  └──────────┘    │ SQLite DB │◄───│ Requests + BS4 │   │
+    │                  └───────────┘    │ macOS pf       │   │
+    │                                   └────────────────┘   │
+    └─────────────────────────────────────────────────────────┘
 ```
 
 | Layer | Technology | Purpose |
