@@ -475,11 +475,6 @@ Wifi-Monitor/
 
 ## API Reference
 
-<details>
-<summary><strong>Click to expand full API list</strong></summary>
-
-<br>
-
 All endpoints require authentication (session cookie from `/login`).
 
 ### Monitoring
@@ -540,8 +535,6 @@ All endpoints require authentication (session cookie from `/login`).
 | GET | `/api/history/daily` | 7-day usage summary |
 | GET | `/api/history/hourly/<ip>` | Hourly activity for a device |
 | GET | `/api/export/csv/<type>` | Download CSV (devices/bandwidth/dns) |
-
-</details>
 
 <br>
 
